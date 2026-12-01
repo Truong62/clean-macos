@@ -5,7 +5,6 @@ struct MenuBarView: View {
     @ObservedObject var monitor: SystemMonitor
     @ObservedObject var recorder: ScreenRecorder
     @ObservedObject var agentRecording: AgentRecordingIndicator
-    @ObservedObject var music: MusicPlayer
     @ObservedObject var keepAwake: KeepAwake
     @ObservedObject var clipboard: ClipboardViewModel
     @ObservedObject var shelf: ShelfController
@@ -50,10 +49,6 @@ struct MenuBarView: View {
             }
             if let session = keepAwake.session {
                 keepAwakeRow(session)
-                Divider()
-            }
-            if let track = music.current {
-                nowPlayingRow(track)
                 Divider()
             }
             if brightness.settings.isEnabled && !brightness.displays.isEmpty {
@@ -161,24 +156,6 @@ struct MenuBarView: View {
             Spacer()
             Button("Stop") { keepAwake.stop() }
                 .controlSize(.small)
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-    }
-
-    private func nowPlayingRow(_ track: Track) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "music.note").foregroundStyle(.pink)
-            VStack(alignment: .leading, spacing: 1) {
-                Text(track.title).font(.system(size: 12, weight: .semibold)).lineLimit(1)
-                Text(track.artist).font(.system(size: 10.5)).foregroundStyle(.secondary).lineLimit(1)
-            }
-            Spacer()
-            MenuIconButton(systemImage: "backward.fill", help: "Previous") { music.previous() }
-            MenuIconButton(systemImage: music.isPlaying ? "pause.fill" : "play.fill", help: music.isPlaying ? "Pause" : "Play") {
-                music.togglePlayPause()
-            }
-            MenuIconButton(systemImage: "forward.fill", help: "Next") { music.next() }
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 8)

@@ -4,7 +4,6 @@ import AppKit
 struct HomeView: View {
     @EnvironmentObject var vm: AppViewModel
     @EnvironmentObject var clipboard: ClipboardViewModel
-    @EnvironmentObject var library: MusicLibrary
     let navigate: (SidebarPage) -> Void
 
     @StateObject private var monitor = SystemMonitor()
@@ -246,7 +245,6 @@ struct HomeView: View {
         case .portsJobs: [portCount.map { "\($0) ports" }, jobCount.map { "\($0) jobs" }].compactMap { $0 }.joined(separator: " · ")
         case .ram: "\(Int(monitor.memPercent.rounded()))% used"
         case .displays: "\(NSScreen.screens.count) connected"
-        case .music: library.isLoaded ? "\(library.tracks.count) songs · Hi-Res and DSD" : nil
         case .powerRecovery: startupMissing.map { $0 == 0 ? "Ready after a power cut" : "\($0) \($0 == 1 ? "step needs" : "steps need") you" }
         default: nil
         }

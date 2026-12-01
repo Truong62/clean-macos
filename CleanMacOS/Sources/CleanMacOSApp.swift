@@ -34,7 +34,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
-        AudioHardware.restoreChangedDevices()
         HyperKeyMapping.restoreIfNeeded()
         PictureDimmer.restoreAll()
     }
@@ -79,8 +78,6 @@ struct CleanMacOSApp: App {
     @StateObject private var recorder: ScreenRecorder
     @StateObject private var agentRecording = AgentRecordingIndicator()
     @StateObject private var account = AccountViewModel()
-    @StateObject private var library: MusicLibrary
-    @StateObject private var music: MusicPlayer
     @StateObject private var keyboard: VietnameseKeyboard
     @StateObject private var keepAwake: KeepAwake
     @StateObject private var bluetooth = BluetoothSleepGuard()
@@ -133,10 +130,6 @@ struct CleanMacOSApp: App {
         _mixer = StateObject(wrappedValue: mixer)
         let monitor = SystemMonitor(store: .standard)
         _monitor = StateObject(wrappedValue: monitor)
-        let library = MusicLibrary(legacyRoot: MusicLibrary.legacyRoot)
-        _library = StateObject(wrappedValue: library)
-        let music = MusicPlayer(library: library)
-        _music = StateObject(wrappedValue: music)
         let aiUsage = AIUsageMonitor()
         _aiUsage = StateObject(wrappedValue: aiUsage)
         let keyboard = VietnameseKeyboard()
@@ -202,8 +195,6 @@ struct CleanMacOSApp: App {
                 .environmentObject(recordingStudio)
                 .environmentObject(videoEditors)
                 .environmentObject(account)
-                .environmentObject(library)
-                .environmentObject(music)
                 .environmentObject(keyboard)
                 .environmentObject(keepAwake)
                 .environmentObject(bluetooth)
@@ -273,7 +264,7 @@ struct CleanMacOSApp: App {
         }
 
         MenuBarExtra(isInserted: .changing(get: { showMenuBar }, set: { showMenuBar = $0 })) {
-            MenuBarView(studio: recordingStudio, monitor: monitor, recorder: recorder, agentRecording: agentRecording, music: music, keepAwake: keepAwake, clipboard: clipboard, shelf: shelf, screenshot: screenshot, brightness: brightness)
+            MenuBarView(studio: recordingStudio, monitor: monitor, recorder: recorder, agentRecording: agentRecording, keepAwake: keepAwake, clipboard: clipboard, shelf: shelf, screenshot: screenshot, brightness: brightness)
                 .environmentObject(sound)
                 .environmentObject(mixer)
         } label: {

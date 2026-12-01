@@ -52,9 +52,6 @@ struct ContentView: View {
             case .screenRecord:
                 ScreenRecordView()
 
-            case .music:
-                MusicView()
-
             case .mediaTools:
                 MediaToolsView()
 

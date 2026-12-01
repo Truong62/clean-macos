@@ -18,7 +18,6 @@ enum SidebarPage: Hashable {
     case files
     case tools
     case sound
-    case music
     case mediaTools
     case ram
     case monitor
@@ -86,9 +85,6 @@ struct SidebarView: View {
 
     @ViewBuilder private func subSection(for page: SidebarPage) -> some View {
         switch page {
-        case .music:
-            MusicSidebarSection()
-                .transition(.sidebarDisclosure)
         case .cleanDisk where !vm.categoryCounts.isEmpty:
             categories
                 .transition(.sidebarDisclosure)

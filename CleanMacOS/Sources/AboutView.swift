@@ -44,7 +44,7 @@ struct AboutView: View {
             }
             .animation(.easeOut(duration: 0.3), value: downloads)
             .task { downloads = await DownloadStats.fetch() }
-            Text("Everything your Mac needs in one calm, native app: clean up space, keep an eye on the system, record the screen, reuse what you copied and play hi-res music.")
+            Text("Everything your Mac needs in one calm, native app: clean up space, keep an eye on the system, record the screen and reuse what you copied.")
                 .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)

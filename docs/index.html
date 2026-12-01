@@ -4,9 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MacKit — Everything your Mac needs, in one calm app</title>
-    <meta name="description" content="A free, native Mac app: clean junk and build caches, find large files, uninstall apps cleanly, record the screen, keep a clipboard history, play hi-res music and manage ports and cron jobs.">
+    <meta name="description" content="A free, native Mac app: clean junk and build caches, find large files, uninstall apps cleanly, record the screen, keep a clipboard history and manage ports and cron jobs.">
     <meta property="og:title" content="MacKit">
-    <meta property="og:description" content="Free, native Mac toolkit — disk cleaner, large files, clean uninstall, screen recorder, clipboard history, hi-res music player, ports &amp; jobs. 100% Swift.">
+    <meta property="og:description" content="Free, native Mac toolkit — disk cleaner, large files, clean uninstall, screen recorder, clipboard history, ports &amp; jobs. 100% Swift.">
     <meta property="og:url" content="https://truong62.github.io/clean-macos/">
     <meta property="og:type" content="website">
     <meta property="og:image" content="https://truong62.github.io/clean-macos/images/og.jpg">
@@ -15,7 +15,7 @@
     <meta property="og:image:alt" content="MacKit home screen">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="MacKit — Everything your Mac needs, in one calm app">
-    <meta name="twitter:description" content="Free, native Mac toolkit — cleaner, screen recorder, clipboard history, hi-res music, ports &amp; jobs.">
+    <meta name="twitter:description" content="Free, native Mac toolkit — cleaner, screen recorder, clipboard history, ports &amp; jobs.">
     <meta name="twitter:image" content="https://truong62.github.io/clean-macos/images/og.jpg">
     <meta name="theme-color" content="#0d0b14">
     <link rel="icon" type="image/png" href="images/icon.png">
@@ -123,7 +123,7 @@
             background: var(--grad); filter: blur(80px); opacity: .45; border-radius: 40px;
         }
 
-        .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 72px; }
+        .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 72px; }
         .stat { padding: 22px 16px; text-align: center; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
         .stat .v { font-size: 2rem; font-weight: 900; letter-spacing: -.03em; }
         .stat .l { font-size: .8rem; color: var(--muted); font-weight: 600; margin-top: 2px; }
@@ -285,7 +285,7 @@
     <header class="hero">
         <div class="badge"><span class="dot"></span>Free &amp; open source · <b id="dl-badge">native Swift</b></div>
         <h1>Everything your Mac needs, <span class="grad-text">in one calm app</span></h1>
-        <p class="sub">Reclaim disk space, uninstall apps without leftovers, record the screen, reuse your clipboard, play hi-res music and see every port and cron job — in one native app.</p>
+        <p class="sub">Reclaim disk space, uninstall apps without leftovers, record the screen, reuse your clipboard and see every port and cron job — in one native app.</p>
         <div class="btns">
             <a href="https://github.com/Truong62/clean-macos/releases/latest" class="btn btn-primary">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v12m0 0-5-5m5 5 5-5M5 20h14"/></svg>
@@ -309,7 +309,6 @@
             <div class="stat"><div class="v" id="stat-dl">—</div><div class="l">Downloads</div></div>
             <div class="stat"><div class="v">60+</div><div class="l">Junk types detected</div></div>
             <div class="stat"><div class="v">11</div><div class="l">Tools in one app</div></div>
-            <div class="stat"><div class="v">DSD</div><div class="l">Bit-perfect hi-res music</div></div>
         </div>
     </header>
 
@@ -411,8 +410,7 @@
             <div class="feature"><div class="tile" style="background:rgba(79,124,240,.15)">🐳</div><h4>Tool-aware cleanup</h4><p>Uses <code>docker system prune</code> and <code>brew cleanup</code> instead of deleting files those tools still need.</p></div>
             <div class="feature"><div class="tile" style="background:rgba(194,107,232,.15)">🔄</div><h4>Auto-updates</h4><p>New versions install themselves in place through Sparkle, verified with an EdDSA signature.</p></div>
             <div class="feature"><div class="tile" style="background:rgba(245,165,36,.15)">⚡</div><h4>Power recovery</h4><p>After a power cut the Mac turns itself on, logs in, starts your apps and jobs, then locks the screen.</p></div>
-            <div class="feature"><div class="tile" style="background:rgba(236,72,153,.15)">🎧</div><h4>Hi-res music</h4><p>Import FLAC, ALAC, WAV, AIFF and DSD. Every track plays at its native sample rate, bit-perfect, with DoP for DSD DACs.</p></div>
-            <div class="feature"><div class="tile" style="background:rgba(255,255,255,.08)">🔒</div><h4>Private by design</h4><p>No analytics, no tracking. Your files, scans, clipboard and music stay on your Mac; Google sign-in only tells us who uses the app.</p></div>
+            <div class="feature"><div class="tile" style="background:rgba(255,255,255,.08)">🔒</div><h4>Private by design</h4><p>No analytics, no tracking. Your files, scans and clipboard stay on your Mac; Google sign-in only tells us who uses the app.</p></div>
         </div>
     </section>
 

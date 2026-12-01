@@ -6,9 +6,9 @@ struct ToolCatalogTests {
         let pages = ToolGroup.allTools.map(\.page)
         #expect(Set(pages).count == pages.count)
         #expect(Set(pages) == [.cleanDisk, .largeFiles, .uninstall, .appUpdates, .windows, .switcher, .input, .ram, .monitor, .displays, .portsJobs, .powerRecovery,
-                               .keepAwake, .controls, .clipboard, .screenshot, .screenRecord, .videoEditor, .typing, .commandBar, .snippets, .tools, .files, .sound, .music, .mediaTools,
+                               .keepAwake, .controls, .clipboard, .screenshot, .screenRecord, .videoEditor, .typing, .commandBar, .snippets, .tools, .files, .sound, .mediaTools,
                                .devTools, .homebrew, .aiUsage])
-        #expect(ToolGroup.media.tools.map(\.page) == [.sound, .music, .mediaTools])
+        #expect(ToolGroup.media.tools.map(\.page) == [.sound, .mediaTools])
         let productivity = ToolGroup.productivity.tools.map(\.page)
         #expect(productivity.firstIndex(of: .screenshot)! + 1 == productivity.firstIndex(of: .screenRecord)!)
         #expect(productivity.firstIndex(of: .screenRecord)! + 1 == productivity.firstIndex(of: .videoEditor)!)
