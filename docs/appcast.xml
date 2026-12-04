@@ -8,6 +8,19 @@
 
     <!-- Paste new <item> blocks here when releasing (newest first) -->
     <item>
+      <title>Version 1.0.64</title>
+      <pubDate>Fri, 04 Dec 2026 17:57:41 +0700</pubDate>
+      <sparkle:version>65</sparkle:version>
+      <sparkle:shortVersionString>1.0.64</sparkle:shortVersionString>
+      <description><![CDATA[
+        <ul><li>A colourful, compact menu bar panel: everything now sits in one block, each tool has its own colour and icon, and small tools like Screenshot and Screen Record pair up two per row</li><li>System stats show coloured bars for CPU, RAM and disk, and Quick controls are round coloured buttons</li><li>Settings › Menu Panel uses the same colours and icons for each section</li></ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/Truong62/clean-macos/releases/download/v1.0.64/MacKit-1.0.64.dmg"
+        type="application/octet-stream"
+        sparkle:edSignature="nV380AqrzNyqzKCO31UOPaAgaIXWBnZxAfEhEHf2Aly4WBrlCuhXR7Wm+qqtDPhSFsholIsk3oQBE7zEMaJvCw==" length="11064438" />
+    </item>
+    <item>
       <title>Version 1.0.63</title>
       <pubDate>Fri, 04 Dec 2026 16:48:26 +0700</pubDate>
       <sparkle:version>64</sparkle:version>
