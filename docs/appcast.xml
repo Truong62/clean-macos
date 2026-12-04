@@ -8,6 +8,19 @@
 
     <!-- Paste new <item> blocks here when releasing (newest first) -->
     <item>
+      <title>Version 1.0.62</title>
+      <pubDate>Fri, 04 Dec 2026 11:18:38 +0700</pubDate>
+      <sparkle:version>63</sparkle:version>
+      <sparkle:shortVersionString>1.0.62</sparkle:shortVersionString>
+      <description><![CDATA[
+        <ul><li>Customize the menu bar panel: Settings › Menu Panel, or the new Customize button in the panel, lets you show, hide and reorder every section with a live preview</li><li>New optional panel tiles, off until you turn them on: AI Usage, Keep Awake, Sound, RAM and Clean Disk</li></ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/Truong62/clean-macos/releases/download/v1.0.62/MacKit-1.0.62.dmg"
+        type="application/octet-stream"
+        sparkle:edSignature="CxgAAOrPuoHzG7LYG3STBUbMMC6ClZ0Oqd5mZAxRGQjszW2mJzxh23JputIVJl026a8t2+83VlD/0D32rPouCw==" length="11058963" />
+    </item>
+    <item>
       <title>Version 1.0.61</title>
       <pubDate>Wed, 02 Dec 2026 17:00:49 +0700</pubDate>
       <sparkle:version>62</sparkle:version>
