@@ -14,8 +14,6 @@ struct MenuBarView: View {
     @EnvironmentObject private var layout: MenuPanelLayout
     @EnvironmentObject private var mixer: MixerController
     @EnvironmentObject private var sound: SoundController
-    @EnvironmentObject private var usage: AIUsageMonitor
-    @EnvironmentObject private var vm: AppViewModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -123,7 +121,7 @@ struct MenuBarView: View {
             }
         case .aiUsage:
             if layout.settings.isShown(section) {
-                MenuPanelUsageTile(usage: usage, isPreview: isPreview) { openMain(.aiUsage) }
+                MenuPanelUsageTile(isPreview: isPreview) { openMain(.aiUsage) }
             }
         case .keepAwake:
             if layout.settings.isShown(section) { awakeTile }
@@ -144,12 +142,7 @@ struct MenuBarView: View {
             if layout.settings.isShown(section) { MenuPanelRAMTile(isPreview: isPreview) }
         case .cleanDisk:
             if layout.settings.isShown(section) {
-                tile("Clean Disk") {
-                    Text(vm.scanStartedAt == nil ? "No scan yet" : "\(formatBytes(vm.totalCleanableSize)) found")
-                    PanelButton(vm.isScanning ? "Open scan" : "Scan disk", detail: "Open Clean Disk to scan and review access") {
-                        openMain(.cleanDisk) { if !vm.isScanning { Task { await vm.scan() } } }
-                    }
-                }
+                MenuPanelCleanDiskTile { action in openMain(.cleanDisk, then: action) }
             }
         }
     }

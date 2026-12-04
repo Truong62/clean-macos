@@ -133,7 +133,7 @@ struct MenuPanelRAMTile: View {
 }
 
 struct MenuPanelUsageTile: View {
-    @ObservedObject var usage: AIUsageMonitor
+    @EnvironmentObject private var usage: AIUsageMonitor
     var isPreview: Bool
     var openPage: () -> Void
 
@@ -167,5 +167,24 @@ struct MenuPanelUsageTile: View {
         .padding(.horizontal, 10)
         .onAppear { if !isPreview { usage.setPanelVisible(true) } }
         .onDisappear { if !isPreview { usage.setPanelVisible(false) } }
+    }
+}
+
+struct MenuPanelCleanDiskTile: View {
+    @EnvironmentObject private var vm: AppViewModel
+    var open: (@escaping () -> Void) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("Clean Disk").bold()
+            Text(vm.scanStartedAt == nil ? "No scan yet" : "\(formatBytes(vm.totalCleanableSize)) found")
+            PanelButton(vm.isScanning ? "Open scan" : "Scan disk", detail: "Open Clean Disk to scan and review access") {
+                open { if !vm.isScanning { Task { await vm.scan() } } }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 10)
     }
 }
