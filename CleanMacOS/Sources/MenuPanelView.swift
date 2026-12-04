@@ -48,6 +48,7 @@ struct MenuPanelView: View {
             }
         }
         .padding(24)
+        .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
         .font(.system(size: 12))
         .background(Color(nsColor: .windowBackgroundColor))
     }
