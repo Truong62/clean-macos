@@ -8,6 +8,19 @@
 
     <!-- Paste new <item> blocks here when releasing (newest first) -->
     <item>
+      <title>Version 1.0.63</title>
+      <pubDate>Fri, 04 Dec 2026 16:48:26 +0700</pubDate>
+      <sparkle:version>64</sparkle:version>
+      <sparkle:shortVersionString>1.0.63</sparkle:shortVersionString>
+      <description><![CDATA[
+        <ul><li>Fixed Settings › Menu Panel: the page no longer stretches the window taller than the screen, so the section list and the live preview scroll again</li></ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/Truong62/clean-macos/releases/download/v1.0.63/MacKit-1.0.63.dmg"
+        type="application/octet-stream"
+        sparkle:edSignature="JrULRZdW6nHweXCEYALT2zyB4DjS/dmq/rq3Ll7TzEPLGBZOnfAEJ1Emai7/qwhNGbuHJuwy9pk6sOZ0jeEXAg==" length="11059934" />
+    </item>
+    <item>
       <title>Version 1.0.62</title>
       <pubDate>Fri, 04 Dec 2026 11:18:38 +0700</pubDate>
       <sparkle:version>63</sparkle:version>
