@@ -166,7 +166,7 @@
 		C6B482C131EBE37CDDBD4604 /* SoundHardware.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E6605F78F231FED448C3292 /* SoundHardware.swift */; };
 		C84D368C166A5E2D590A313A /* QuitApps.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA8A5B5DE0EA221B07EFB4D5 /* QuitApps.swift */; };
 		C918CCDCC6945B3DCCEB870D /* FrameWriter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31AF67BD118549BEBA8736D7 /* FrameWriter.swift */; };
-		CB1168C0351F81D671AAFC2B = {isa = PBXBuildFile; fileRef = 6201C33C0DAFCD00473A9AA9; };
+		CB1168C0351F81D671AAFC2B /* MenuPanelSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6201C33C0DAFCD00473A9AA9 /* MenuPanelSettings.swift */; };
 		CEAC242910577663D48FB80E /* FinderTransferProgress.swift in Sources */ = {isa = PBXBuildFile; fileRef = ECDD3D60B8BEE6A20DEC4135 /* FinderTransferProgress.swift */; };
 		CF63F96A7D316EEB2D4E3BBC /* ScreenshotOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8202A9940DFE68D9CDD7FA6B /* ScreenshotOverlay.swift */; };
 		D02C9240BF5C1DE815263131 /* ReleaseHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE1934A02858991DBDBF4B53 /* ReleaseHistory.swift */; };
@@ -196,7 +196,7 @@
 		F2F6FCC6D96D4433DD029CDA /* Sound.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07E48D06A6F3C44D9938F20D /* Sound.swift */; };
 		F466275C673B937CD3E04E61 /* RecordingMicrophone.swift in Sources */ = {isa = PBXBuildFile; fileRef = A09A9C86D49889BC232D6EAF /* RecordingMicrophone.swift */; };
 		F4CF1BE602DFA1EABDF0B82A /* SwitcherView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BC9509EDE1A09950B3BAFA76 /* SwitcherView.swift */; };
-		F5A6A0CB641221FB8E070496 = {isa = PBXBuildFile; fileRef = 36BB2E0EE75F43ADD3AAEB3D; };
+		F5A6A0CB641221FB8E070496 /* MenuPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36BB2E0EE75F43ADD3AAEB3D /* MenuPanelView.swift */; };
 		F6640BAAD9C0D2207D8BF3E1 /* Snippets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EE38D9AFCBEB688FF06776D /* Snippets.swift */; };
 		F6DD1173D830A60F4D1EC301 /* DiskImageInstaller.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69431B5D088D7921680D8C49 /* DiskImageInstaller.swift */; };
 		F6EF2B6C3FF094ECDBED34A6 /* RecordingMCPTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85E5F1BC51FD98D575D2728A /* RecordingMCPTools.swift */; };
@@ -277,7 +277,7 @@
 		3277E5C6DD9169BBC2A5D177 /* Homebrew.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Homebrew.swift; sourceTree = "<group>"; };
 		3554E40130351545D52C837D /* SnapshotSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapshotSection.swift; sourceTree = "<group>"; };
 		35FC2715C431BABFE6F873C5 /* VideoMotion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoMotion.swift; sourceTree = "<group>"; };
-		36BB2E0EE75F43ADD3AAEB3D = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuPanelView.swift; sourceTree = "<group>"; };
+		36BB2E0EE75F43ADD3AAEB3D /* MenuPanelView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuPanelView.swift; sourceTree = "<group>"; };
 		3910672BE6DD40B3BC79BCD2 /* UninstallerService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UninstallerService.swift; sourceTree = "<group>"; };
 		394AC257CBEAA477FA20E821 /* KeepAwakeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeepAwakeView.swift; sourceTree = "<group>"; };
 		3A1479088579DC6E2A293A68 /* SidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SidebarView.swift; sourceTree = "<group>"; };
@@ -304,7 +304,7 @@
 		5E65DB83CDE579A348546C93 /* CommandBarSources.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandBarSources.swift; sourceTree = "<group>"; };
 		5EC0553BFB4B76D8948AE53D /* SwitcherPinnedPreview.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwitcherPinnedPreview.swift; sourceTree = "<group>"; };
 		610BB2E5437843457F99F69F /* DisplayArrangement.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplayArrangement.swift; sourceTree = "<group>"; };
-		6201C33C0DAFCD00473A9AA9 = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuPanelSettings.swift; sourceTree = "<group>"; };
+		6201C33C0DAFCD00473A9AA9 /* MenuPanelSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuPanelSettings.swift; sourceTree = "<group>"; };
 		621CB99B3A441455F8AD7227 /* SecureInputStatus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SecureInputStatus.swift; sourceTree = "<group>"; };
 		62E2B48F763BB48A71F3D6A1 /* RustCore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RustCore.swift; sourceTree = "<group>"; };
 		65FAC485D1C6BC6571437303 /* VideoComposition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoComposition.swift; sourceTree = "<group>"; };
@@ -559,8 +559,8 @@
 				895B109380FCD6BEEB3119DF /* MediaToolsView.swift */,
 				5A993B1ADB912A796AE468D9 /* MenuBarController.swift */,
 				FAAA08ABC4C4FD3834BA928F /* MenuBarView.swift */,
-				6201C33C0DAFCD00473A9AA9,
-				36BB2E0EE75F43ADD3AAEB3D,
+				6201C33C0DAFCD00473A9AA9 /* MenuPanelSettings.swift */,
+				36BB2E0EE75F43ADD3AAEB3D /* MenuPanelView.swift */,
 				6FD43015CA24824A6A7ACEA1 /* Mixer.swift */,
 				E463D1F2B0718613653B0F9C /* MixerEngine.swift */,
 				CA9E35C7D8B82601564C5468 /* Models.swift */,
@@ -898,8 +898,8 @@
 				8AD49438347A9AF5459163A0 /* MediaToolsView.swift in Sources */,
 				7BA19101C45ED46BA88C75C2 /* MenuBarController.swift in Sources */,
 				FABD8B68B191996B3BAEB7E5 /* MenuBarView.swift in Sources */,
-				CB1168C0351F81D671AAFC2B,
-				F5A6A0CB641221FB8E070496,
+				CB1168C0351F81D671AAFC2B /* MenuPanelSettings.swift in Sources */,
+				F5A6A0CB641221FB8E070496 /* MenuPanelView.swift in Sources */,
 				A49D847EBBE09D7F1A7D756A /* Mixer.swift in Sources */,
 				329D520E30A2E5A62A7BF53A /* MixerEngine.swift in Sources */,
 				4DE61E3589D07E845CBC2FF3 /* Models.swift in Sources */,
@@ -1022,14 +1022,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 62;
+				CURRENT_PROJECT_VERSION = 63;
 				INFOPLIST_FILE = Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
 				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/Rust/target/release";
-				MARKETING_VERSION = 1.0.61;
+				MARKETING_VERSION = 1.0.62;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -1102,14 +1102,14 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
-				CURRENT_PROJECT_VERSION = 62;
+				CURRENT_PROJECT_VERSION = 63;
 				INFOPLIST_FILE = Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
 				LIBRARY_SEARCH_PATHS = "$(SRCROOT)/Rust/target/release";
-				MARKETING_VERSION = 1.0.61;
+				MARKETING_VERSION = 1.0.62;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
