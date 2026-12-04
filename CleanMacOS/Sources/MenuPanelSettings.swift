@@ -55,6 +55,19 @@ struct MenuPanelSettings: Codable, Equatable {
     var order = MenuPanelSection.allCases
     var hidden = Set(MenuPanelSection.allCases.filter { !$0.defaultsToShown })
 
+    static func rows(for sections: [MenuPanelSection]) -> [[MenuPanelSection]] {
+        let compact: Set<MenuPanelSection> = [.screenshot, .recording, .keepAwake, .awakeSession, .shelf, .cleanDisk]
+        var rows: [[MenuPanelSection]] = []
+        for section in sections {
+            if compact.contains(section), let last = rows.last, last.count == 1, compact.contains(last[0]) {
+                rows[rows.count - 1].append(section)
+            } else {
+                rows.append([section])
+            }
+        }
+        return rows
+    }
+
     func isShown(_ section: MenuPanelSection) -> Bool { !hidden.contains(section) }
 
     mutating func setShown(_ section: MenuPanelSection, _ shown: Bool) {

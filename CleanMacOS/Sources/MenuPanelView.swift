@@ -55,7 +55,11 @@ struct MenuPanelView: View {
 
     private func sectionRow(_ section: MenuPanelSection) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Toggle(section.title, isOn: visibility(section)).toggleStyle(.switch)
+            HStack(spacing: 8) {
+                MenuPanelSectionIcon(section: section)
+                Toggle(section.title, isOn: visibility(section)).toggleStyle(.switch)
+                    .font(.system(size: 12, weight: .bold))
+            }
             PanelMicroText(text: unavailablePage(section) == nil ? section.detail : "Feature is off. Enable it on its page before this section can appear.")
             HStack(alignment: .top, spacing: 12) {
                 moveButton(section, by: -1, title: "Up", symbol: "arrow.up")
@@ -69,7 +73,7 @@ struct MenuPanelView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+        .background(section.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private func moveButton(_ section: MenuPanelSection, by offset: Int, title: String, symbol: String) -> some View {
@@ -108,15 +112,14 @@ struct MenuPanelRAMTile: View {
     @StateObject private var ram = RAMViewModel()
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("RAM").bold()
+        MenuPanelTile(.ram) {
             if ram.memoryUsage.totalBytes > 0 {
                 Text("\(ram.memoryUsage.pressure.rawValue) memory pressure")
                 ForEach(Array(ram.processes.filter { $0.kind == .app }.sorted { $0.memoryBytes > $1.memoryBytes }.prefix(3))) { process in
                     HStack {
                         Text(process.name).lineLimit(1)
                         Spacer()
-                        Text(formatBytes(Int64(clamping: process.memoryBytes)))
+                        Text(formatBytes(Int64(clamping: process.memoryBytes))).bold().foregroundStyle(MenuPanelSection.ram.tint)
                     }
                     PanelMicroText(text: "Memory used by this app")
                 }
@@ -124,10 +127,6 @@ struct MenuPanelRAMTile: View {
                 PanelMicroText(text: isPreview ? "Memory pressure and top apps load when you open the menu panel." : "Reading memory pressure and running apps…")
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
-        .padding(.horizontal, 10)
         .onAppear { if !isPreview { ram.startRefreshing() } }
         .onDisappear { if !isPreview { ram.stopRefreshing() } }
     }
@@ -139,18 +138,17 @@ struct MenuPanelUsageTile: View {
     var openPage: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("AI Usage").bold()
+        MenuPanelTile(.aiUsage) {
             if usage.settings.isEnabled {
                 if let block = UsageMath.activeBlock(of: usage.rows, now: Date(), prices: usage.prices) {
-                    Text("Claude · \(block.usage.tokens.total.formatted()) tokens")
+                    Text("Claude · \(block.usage.tokens.total.formatted()) tokens").bold().foregroundStyle(.orange)
                     PanelMicroText(text: "Estimated session ends \(block.end.formatted(date: .omitted, time: .shortened)). Claude logs do not expose the account limit.")
                 } else {
                     PanelMicroText(text: "Claude: no active session. Account limit is unavailable in local logs.")
                 }
                 if let limits = usage.limits, !limits.windows.isEmpty {
                     ForEach(Array(limits.windows.enumerated()), id: \.offset) { _, window in
-                        Text("Codex \(window.title) · \(Int(window.percent(at: Date())))% used")
+                        Text("Codex \(window.title) · \(Int(window.percent(at: Date())))% used").bold().foregroundStyle(.mint)
                         PanelMicroText(text: window.resetDate.map { "Resets \($0.formatted(date: .abbreviated, time: .shortened))" } ?? "Reset time unavailable")
                     }
                 } else {
@@ -162,10 +160,6 @@ struct MenuPanelUsageTile: View {
             }
             PanelButton("Open AI Usage", detail: "View usage details and tracking settings", action: openPage)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
-        .padding(.horizontal, 10)
         .onAppear { if !isPreview { usage.setPanelVisible(true) } }
         .onDisappear { if !isPreview { usage.setPanelVisible(false) } }
     }
@@ -176,16 +170,10 @@ struct MenuPanelCleanDiskTile: View {
     var open: (@escaping () -> Void) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Text("Clean Disk").bold()
-            Text(vm.scanStartedAt == nil ? "No scan yet" : "\(formatBytes(vm.totalCleanableSize)) found")
-            PanelButton(vm.isScanning ? "Open scan" : "Scan disk", detail: "Open Clean Disk to scan and review access") {
-                open { if !vm.isScanning { Task { await vm.scan() } } }
-            }
+        MenuPanelCompactTile(.cleanDisk,
+                             detail: vm.scanStartedAt == nil ? "Open and scan disk" : "\(formatBytes(vm.totalCleanableSize)) · Open scan",
+                             emphasizesDetail: vm.scanStartedAt != nil) {
+            open { if !vm.isScanning { Task { await vm.scan() } } }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
-        .padding(.horizontal, 10)
     }
 }

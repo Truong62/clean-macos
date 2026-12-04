@@ -316,38 +316,33 @@ struct ClipboardMenuCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Label("Clipboard", systemImage: "doc.on.clipboard")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(.secondary)
-                Spacer()
-                Button("Open History") { NotificationCenter.default.post(name: .toggleClipboardPanel, object: nil) }
-                    .buttonStyle(.borderless)
-                    .font(.system(size: 11))
-            }
-            ForEach(clipboard.items.prefix(Self.recentCount)) { item in
-                Button { clipboard.copy(item) } label: {
-                    HStack(spacing: 8) {
-                        ClipboardItemIcon(item: item, size: 18)
-                        Text(item.preview).font(.system(size: 12)).lineLimit(1)
-                        Spacer()
-                        if item.id == clipboard.currentItemID {
-                            Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(.secondary)
-                        }
-                    }
-                    .contentShape(Rectangle())
-                }
+            Button("Open History") { NotificationCenter.default.post(name: .toggleClipboardPanel, object: nil) }
                 .buttonStyle(.plain)
-                HStack {
+                .font(.system(size: 12))
+            ForEach(clipboard.items.prefix(Self.recentCount)) { item in
+                HStack(spacing: 6) {
+                    Button { clipboard.copy(item) } label: {
+                        HStack(spacing: 6) {
+                            ClipboardItemIcon(item: item, size: 18)
+                            Text(item.preview).font(.system(size: 12)).lineLimit(1)
+                            Spacer(minLength: 0)
+                            if item.id == clipboard.currentItemID {
+                                Image(systemName: "checkmark").font(.system(size: 10, weight: .bold)).foregroundStyle(.secondary)
+                            }
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
                     Button { clipboard.move(item, direction: -1) } label: { Image(systemName: "arrow.up") }
                         .disabled(!clipboard.canMove(item, direction: -1)).help("Move up")
+                        .accessibilityLabel("Move item up")
                     Button { clipboard.move(item, direction: 1) } label: { Image(systemName: "arrow.down") }
                         .disabled(!clipboard.canMove(item, direction: 1)).help("Move down")
-                }.buttonStyle(.borderless)
+                        .accessibilityLabel("Move item down")
+                }.buttonStyle(.plain)
             }
+            PanelMicroText(text: "Copy an item · Arrows reorder · History shows all")
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
         .environmentObject(clipboard)
     }
 }

@@ -88,3 +88,25 @@ extension MenuPanelSettingsTests {
         #expect(monitor.rows.isEmpty)
     }
 }
+
+extension MenuPanelSettingsTests {
+    @Test func compactSectionsPairInOrder() {
+        #expect(MenuPanelSettings.rows(for: [.screenshot, .recording, .keepAwake, .awakeSession, .shelf, .cleanDisk]) == [
+            [.screenshot, .recording], [.keepAwake, .awakeSession], [.shelf, .cleanDisk]
+        ])
+    }
+
+    @Test func oddCompactSectionTakesItsOwnRow() {
+        #expect(MenuPanelSettings.rows(for: [.screenshot, .recording, .shelf]) == [[.screenshot, .recording], [.shelf]])
+    }
+
+    @Test func wideSectionsBreakCompactPairs() {
+        #expect(MenuPanelSettings.rows(for: [.screenshot, .stats, .recording, .shelf, .sound, .ram]) == [
+            [.screenshot], [.stats], [.recording, .shelf], [.sound], [.ram]
+        ])
+    }
+
+    @Test func emptySectionsHaveNoRows() {
+        #expect(MenuPanelSettings.rows(for: []).isEmpty)
+    }
+}
