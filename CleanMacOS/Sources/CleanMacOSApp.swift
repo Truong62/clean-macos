@@ -68,6 +68,7 @@ enum AppEntry {
 struct CleanMacOSApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @StateObject private var vm = AppViewModel()
+    @StateObject private var menuPanel = MenuPanelLayout()
     @StateObject private var updater = UpdaterViewModel()
     @StateObject private var secureInput: SecureInputController
     @StateObject private var clipboard: ClipboardViewModel
@@ -188,6 +189,8 @@ struct CleanMacOSApp: App {
         Window(MainWindowController.title, id: "main") {
             ContentView()
                 .environmentObject(vm)
+                .environmentObject(menuPanel)
+                .environmentObject(agentRecording)
                 .environmentObject(updater)
                 .environmentObject(clipboard)
                 .environmentObject(secureInput)
@@ -264,9 +267,14 @@ struct CleanMacOSApp: App {
         }
 
         MenuBarExtra(isInserted: .changing(get: { showMenuBar }, set: { showMenuBar = $0 })) {
-            MenuBarView(studio: recordingStudio, monitor: monitor, recorder: recorder, agentRecording: agentRecording, keepAwake: keepAwake, clipboard: clipboard, shelf: shelf, screenshot: screenshot, brightness: brightness)
-                .environmentObject(sound)
-                .environmentObject(mixer)
+            MenuPanelPopover {
+                MenuBarView(studio: recordingStudio, monitor: monitor, recorder: recorder, agentRecording: agentRecording, keepAwake: keepAwake, clipboard: clipboard, shelf: shelf, screenshot: screenshot, brightness: brightness)
+                    .environmentObject(sound)
+                    .environmentObject(mixer)
+                    .environmentObject(menuPanel)
+                    .environmentObject(vm)
+                    .environmentObject(aiUsage)
+            }
         } label: {
             Label(monitor.showsCPUReadout ? "" : String(format: " %.0f%%", monitor.latestCPU), systemImage: recorder.isRecording || agentRecording.isRecording ? "record.circle.fill" : keepAwake.isActive ? "cup.and.saucer.fill" : "square.grid.2x2.fill")
         }

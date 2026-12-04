@@ -440,7 +440,7 @@ final class AIUsageMonitor: ObservableObject {
 
     @Published var settings: AIUsageSettings {
         didSet {
-            UserDefaults.standard.set(try? JSONEncoder().encode(settings), forKey: Self.settingsKey)
+            defaults.set(try? JSONEncoder().encode(settings), forKey: Self.settingsKey)
             if oldValue.isEnabled != settings.isEnabled { apply() }
         }
     }
@@ -452,21 +452,25 @@ final class AIUsageMonitor: ObservableObject {
     @Published private(set) var isReading = false
     @Published private(set) var message: String?
 
+    private var pageVisible = false
+    private var panelVisible = false
+    private let defaults: UserDefaults
     private let paths: AIUsagePaths
     private let queue = DispatchQueue(label: "mackit.ai-usage", qos: .utility)
     private var timer: Timer?
     private var generation: UInt64 = 0
     private var run = 0
 
-    init(paths: AIUsagePaths = .standard) {
+    init(paths: AIUsagePaths = .standard, defaults: UserDefaults = .standard) {
         self.paths = paths
-        settings = UserDefaults.standard.data(forKey: Self.settingsKey).flatMap { try? JSONDecoder().decode(AIUsageSettings.self, from: $0) }
+        self.defaults = defaults
+        settings = defaults.data(forKey: Self.settingsKey).flatMap { try? JSONDecoder().decode(AIUsageSettings.self, from: $0) }
             ?? AIUsageSettings()
         apply()
     }
 
     func refresh() {
-        guard settings.isEnabled, !isReading else { return }
+        guard settings.isEnabled, pageVisible || panelVisible, !isReading else { return }
         isReading = true
         let request = paths.request(now: Date(), known: generation)
         let current = run
@@ -500,8 +504,27 @@ final class AIUsageMonitor: ObservableObject {
         updatedAt = Date()
     }
 
+    func setPageVisible(_ visible: Bool) {
+        pageVisible = visible
+        apply()
+    }
+
+    func setPanelVisible(_ visible: Bool) {
+        panelVisible = visible
+        apply()
+    }
+
     private func apply() {
-        if settings.isEnabled { start() } else { stop() }
+        if settings.isEnabled && (pageVisible || panelVisible) {
+            start()
+        } else if !settings.isEnabled {
+            stop()
+        } else {
+            timer?.invalidate()
+            timer = nil
+            run += 1
+            if isReading { isReading = false }
+        }
     }
 
     private func start() {
@@ -513,9 +536,9 @@ final class AIUsageMonitor: ObservableObject {
     }
 
     private func stop() {
-        guard let timer else { return }
-        timer.invalidate()
-        self.timer = nil
+        guard timer != nil || updatedAt != nil || isReading || message != nil else { return }
+        timer?.invalidate()
+        timer = nil
         run += 1
         generation = 0
         rows = []

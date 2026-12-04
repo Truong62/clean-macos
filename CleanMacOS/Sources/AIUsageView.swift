@@ -23,7 +23,8 @@ struct AIUsageView: View {
             .padding(20)
         }
         .background(Color(nsColor: .windowBackgroundColor))
-        .onAppear { usage.refresh() }
+        .onAppear { usage.setPageVisible(true) }
+        .onDisappear { usage.setPageVisible(false) }
     }
 
     @ViewBuilder private var status: some View {

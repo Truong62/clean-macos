@@ -10,176 +10,265 @@ struct MenuBarView: View {
     @ObservedObject var shelf: ShelfController
     @ObservedObject var screenshot: ScreenshotController
     @ObservedObject var brightness: BrightnessController
+    var isPreview = false
+    @EnvironmentObject private var layout: MenuPanelLayout
     @EnvironmentObject private var mixer: MixerController
     @EnvironmentObject private var sound: SoundController
+    @EnvironmentObject private var usage: AIUsageMonitor
+    @EnvironmentObject private var vm: AppViewModel
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        VStack(spacing: 0) {
+        VStack(spacing: 12) {
             header
-            Divider()
-            if screenshot.settings.menuTile {
-                HStack {
-                    Button("Capture screenshot") {
-                        NSApp.keyWindow?.orderOut(nil)
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { screenshot.start() }
-                    }
-                    Spacer()
-                    Button("Recents") { screenshot.showHistory() }
-                }.padding(14)
-                Divider()
-            }
-            if studio.settings.menuTile {
-                HStack {
-                    Button(studio.title) { NSApp.keyWindow?.orderOut(nil); DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { studio.trigger() } }
-                    Spacer()
-                    if recorder.isRecording { Text(ScreenRecording.elapsed(studio.elapsed)).monospacedDigit() }
-                }.padding(14)
-                Divider()
-            }
-            ControlsStrip()
-            Divider()
-            if case .recording(let since) = recorder.phase {
-                recordingRow(since: since)
-                Divider()
-            }
+            if case .recording(let since) = recorder.phase { recordingRow(since: since) }
             if agentRecording.isRecording {
-                agentRecordingRow
-                Divider()
-            }
-            if let session = keepAwake.session {
-                keepAwakeRow(session)
-                Divider()
-            }
-            if brightness.settings.isEnabled && !brightness.displays.isEmpty {
-                VStack(spacing: 6) {
-                    ForEach(brightness.displays.filter(\.isOn)) { BrightnessRow(display: $0, isCompact: true) }
+                tile("Agent recording") {
+                    Text("An AI agent is recording the screen")
+                    PanelMicroText(text: "Use the agent's stop recording command to finish.")
                 }
-                .font(.system(size: 12))
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                .environmentObject(brightness)
-                Divider()
             }
-            if mixer.settings.isEnabled {
-                DisclosureGroup("Volume mixer") {
-                    ScrollView {
-                        VStack(alignment: .leading, spacing: 10) {
-                            Toggle("Fine volume keys", isOn: $mixer.settings.fineVolumeKeys)
-                            ForEach(mixer.visibleApps) { app in
-                                VStack(alignment: .leading, spacing: 4) {
-                                    Text(app.name).font(.caption.bold())
-                                    MixerOutputPicker(app: app, mixer: mixer, sound: sound, airPlay: mixer.airPlay)
-                                }
-                            }
-                        }
-                    }.frame(maxHeight: 260)
-                }.padding(14)
-                Divider()
+            ForEach(layout.settings.order) { section in
+                sectionView(section)
             }
-            if shelf.settings.isEnabled {
-                HStack(spacing: 8) {
-                    Image(systemName: "tray.full.fill").foregroundStyle(.cyan)
-                    Text("Shelf · \(shelf.items.count) \(shelf.items.count == 1 ? "item" : "items")").font(.system(size: 12, weight: .semibold))
-                    Spacer()
-                    Button(shelf.isOpen ? "Close" : "Open") { shelf.toggle() }.controlSize(.small)
-                }
-                .padding(.horizontal, 14)
-                .padding(.vertical, 8)
-                Divider()
-            }
-            if clipboard.options.showsInMenuPanel && !clipboard.items.isEmpty {
-                ClipboardMenuCard(clipboard: clipboard)
-                Divider()
-            }
-            systemStats
         }
+        .font(.system(size: 12))
+        .padding(.vertical, 12)
         .frame(width: 300)
-        .onAppear { monitor.popoverDidOpen() }
-        .onDisappear { monitor.popoverDidClose() }
+        .onAppear { if !isPreview { monitor.popoverDidOpen() } }
+        .onDisappear { if !isPreview { monitor.popoverDidClose() } }
     }
 
-    private func openMain() {
+    @ViewBuilder private func sectionView(_ section: MenuPanelSection) -> some View {
+        switch section {
+        case .screenshot:
+            if screenshot.settings.menuTile {
+                tile("Screenshot") {
+                    HStack(alignment: .top) {
+                        PanelButton("Capture", detail: "Take a screenshot") {
+                            NSApp.keyWindow?.orderOut(nil)
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { screenshot.start() }
+                        }
+                        Spacer()
+                        PanelButton("Recents", detail: "Open captures") { screenshot.showHistory() }
+                    }
+                }
+            }
+        case .recording:
+            if studio.settings.menuTile {
+                tile("Screen Record") {
+                    PanelButton(studio.title, detail: "Use your saved recording options") {
+                        NSApp.keyWindow?.orderOut(nil)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { studio.trigger() }
+                    }
+                }
+            }
+        case .controls:
+            if layout.settings.isShown(section) { controls }
+        case .awakeSession:
+            if layout.settings.isShown(section), !layout.settings.isShown(.keepAwake), keepAwake.session != nil { awakeTile }
+        case .brightness:
+            if layout.settings.isShown(section), brightness.settings.isEnabled {
+                tile("Brightness") {
+                    if brightness.displays.filter(\.isOn).isEmpty {
+                        PanelMicroText(text: "No active displays available.")
+                    }
+                    ForEach(brightness.displays.filter(\.isOn)) { display in
+                        BrightnessRow(display: display, isCompact: true).environmentObject(brightness)
+                        PanelMicroText(text: "Adjust brightness for \(display.name).")
+                    }
+                }
+            }
+        case .mixer:
+            if layout.settings.isShown(section), mixer.settings.isEnabled {
+                tile("Volume mixer") {
+                    DisclosureGroup("App outputs") {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Toggle("Fine volume keys", isOn: $mixer.settings.fineVolumeKeys)
+                            PanelMicroText(text: "Use smaller volume steps with your keyboard.")
+                            ForEach(mixer.visibleApps) { app in
+                                Text(app.name).bold()
+                                MixerOutputPicker(app: app, mixer: mixer, sound: sound, airPlay: mixer.airPlay)
+                                PanelMicroText(text: "Choose the output for \(app.name).")
+                            }
+                            if mixer.visibleApps.isEmpty { PanelMicroText(text: "No apps are playing audio.") }
+                        }
+                    }
+                    PanelMicroText(text: "Expand to route audio from individual apps.")
+                }
+            }
+        case .shelf:
+            if layout.settings.isShown(section), shelf.settings.isEnabled {
+                tile("Shelf · \(shelf.items.count) items") {
+                    PanelButton(shelf.isOpen ? "Close Shelf" : "Open Shelf", detail: "Show or hide your parked files and items") { shelf.toggle() }
+                }
+            }
+        case .clipboard:
+            if clipboard.options.showsInMenuPanel, !clipboard.items.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ClipboardMenuCard(clipboard: clipboard)
+                    PanelMicroText(text: "Select a recent item to copy it again.").padding(.horizontal, 14)
+                }
+            }
+        case .stats:
+            if layout.settings.isShown(section) {
+                tile("System stats") {
+                    HStack {
+                        stat("CPU", String(format: "%.0f%%", monitor.cpuUsage))
+                        stat("RAM", monitor.memUsedStr)
+                        stat("Disk", monitor.diskUsedStr)
+                    }
+                    PanelMicroText(text: "\(monitor.diskFreeStr) free · up \(monitor.uptime)")
+                }
+            }
+        case .aiUsage:
+            if layout.settings.isShown(section) {
+                MenuPanelUsageTile(usage: usage, isPreview: isPreview) { openMain(.aiUsage) }
+            }
+        case .keepAwake:
+            if layout.settings.isShown(section) { awakeTile }
+        case .sound:
+            if layout.settings.isShown(section) {
+                tile("Sound") {
+                    Picker("Output", selection: Binding(get: { sound.defaultOutput ?? 0 }, set: { id in
+                        if let device = sound.outputs.first(where: { $0.id == id }) { sound.setDefaultOutput(device) }
+                    })) {
+                        if sound.defaultOutput == nil { Text("No output").tag(UInt32(0)) }
+                        ForEach(sound.outputs) { device in Text(device.name).tag(device.id) }
+                    }
+                    PanelMicroText(text: "Choose where system audio plays.")
+                    PanelButton(sound.isMicMuted ? "Unmute microphones" : "Mute microphones", detail: "Change mute for connected microphones") { sound.toggleMicMute() }
+                }
+            }
+        case .ram:
+            if layout.settings.isShown(section) { MenuPanelRAMTile(isPreview: isPreview) }
+        case .cleanDisk:
+            if layout.settings.isShown(section) {
+                tile("Clean Disk") {
+                    Text(vm.scanStartedAt == nil ? "No scan yet" : "\(formatBytes(vm.totalCleanableSize)) found")
+                    PanelButton(vm.isScanning ? "Open scan" : "Scan disk", detail: "Open Clean Disk to scan and review access") {
+                        openMain(.cleanDisk) { if !vm.isScanning { Task { await vm.scan() } } }
+                    }
+                }
+            }
+        }
+    }
+
+    private func openMain(_ page: SidebarPage? = nil, then action: @escaping () -> Void = {}) {
         let popover = NSApp.keyWindow
         openWindow(id: "main")
         DispatchQueue.main.async {
             MainWindowController.show()
+            if let page { NotificationCenter.default.post(name: .openSidebarPage, object: page) }
             if popover?.title != MainWindowController.title { popover?.close() }
+            action()
         }
     }
 
     private var header: some View {
-        HStack(spacing: 6) {
-            Image(systemName: "square.grid.2x2.fill").foregroundStyle(LinearGradient(colors: [.pink, .purple], startPoint: .topLeading, endPoint: .bottomTrailing))
-            Text("MacKit").font(.system(size: 13, weight: .semibold))
-            Spacer()
-            MenuIconButton(systemImage: "macwindow", help: "Open MacKit") { openMain() }
-            MenuIconButton(systemImage: "power", help: "Quit") { NSApp.terminate(nil) }
+        HStack(alignment: .top, spacing: 12) {
+            Text("MacKit").font(.system(size: 14, weight: .bold))
+            Spacer(minLength: 0)
+            headerButton("slider.horizontal.3", "Customize") {
+                UserDefaults.standard.set(SettingsTab.menuPanel.rawValue, forKey: SettingsTab.storageKey)
+                openMain(.settings)
+            }
+            headerButton("macwindow", "Open") { openMain() }
+            headerButton("power", "Quit") { NSApp.terminate(nil) }
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .help(monitor.osVersion)
+    }
+
+    private func headerButton(_ icon: String, _ text: String, action: @escaping () -> Void) -> some View {
+        VStack(spacing: 4) {
+            Button(action: action) { Image(systemName: icon).frame(width: 24, height: 22) }
+                .buttonStyle(.plain).accessibilityLabel(text)
+            PanelMicroText(text: text)
+        }
+    }
+
+    private var controls: some View {
+        let controls = QuickControls()
+        return tile("Quick controls") {
+            HStack(alignment: .top, spacing: 8) {
+                headerButton("moon.fill", "Dark mode") { Task.detached { controls.setDarkMode(!controls.isDarkMode) } }
+                Spacer(minLength: 0)
+                headerButton("lock.fill", "Lock") { controls.lockScreen() }
+                Spacer(minLength: 0)
+                headerButton("display", "Sleep") { controls.sleepDisplay() }
+                Spacer(minLength: 0)
+                headerButton("sparkles.tv", "Saver") { controls.startScreenSaver() }
+            }
+        }
     }
 
     private func recordingRow(since: Date) -> some View {
-        HStack(spacing: 8) {
-            Circle().fill(.red).frame(width: 8, height: 8)
+        tile("Recording") {
             TimelineView(.periodic(from: since, by: 1)) { context in
-                Text("Recording \(ScreenRecording.elapsed(context.date.timeIntervalSince(since)))")
-                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                Text(ScreenRecording.elapsed(context.date.timeIntervalSince(since)))
             }
-            Spacer()
-            Button("Stop") { Task { await recorder.stop() } }
-                .controlSize(.small)
+            PanelButton("Stop recording", detail: "Finish and save this recording") { Task { await recorder.stop() } }
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
     }
 
-    private var agentRecordingRow: some View {
-        HStack(spacing: 8) {
-            Circle().fill(.red).frame(width: 8, height: 8)
-            Text("An AI agent is recording the screen").font(.system(size: 12, weight: .semibold))
-            Spacer()
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-    }
-
-    private func keepAwakeRow(_ session: KeepAwakeSession) -> some View {
-        HStack(spacing: 8) {
-            Image(systemName: "cup.and.saucer.fill").foregroundStyle(.orange)
-            TimelineView(.periodic(from: .now, by: 1)) { context in
-                Text(session.remaining(now: context.date).map { "Awake · \(KeepAwakeSession.countdown($0)) left" } ?? "Awake until you stop it")
-                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+    private var awakeTile: some View {
+        tile("Keep Awake") {
+            if let session = keepAwake.session {
+                TimelineView(.periodic(from: .now, by: 1)) { context in
+                    Text(session.remaining(now: context.date).map { "\(KeepAwakeSession.countdown($0)) remaining" } ?? "Until you stop it")
+                }
+                PanelButton("Stop", detail: "Allow your Mac to sleep again") { keepAwake.stop() }
+            } else {
+                PanelButton("Start for 1 hour", detail: "Keep your Mac awake using your saved options") { keepAwake.start(.minutes(60)) }
             }
-            Spacer()
-            Button("Stop") { keepAwake.stop() }
-                .controlSize(.small)
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
     }
 
-    private var systemStats: some View {
+    private func stat(_ title: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(value).bold()
+            PanelMicroText(text: title)
+        }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func tile<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 12) {
-                MenuStatColumn(title: "CPU", value: String(format: "%.0f%%", monitor.cpuUsage),
-                               percent: monitor.cpuUsage / 100, color: .blue)
-                MenuStatColumn(title: "RAM", value: monitor.memUsedStr, percent: monitor.memPercent / 100, color: .orange)
-                MenuStatColumn(title: "Disk", value: monitor.diskUsedStr, percent: monitor.diskPercent / 100, color: .green)
-            }
-            Text("\(monitor.cpuName) · \(monitor.diskFreeStr) free · up \(monitor.uptime)")
-                .font(.system(size: 10.5))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
+            Text(title).bold()
+            content()
         }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
+        .padding(.horizontal, 10)
     }
 }
 
+struct PanelMicroText: View {
+    let text: String
+
+    var body: some View {
+        Text(text).font(.system(size: 10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+struct PanelButton: View {
+    let title: String
+    let detail: String
+    let action: () -> Void
+
+    init(_ title: String, detail: String, action: @escaping () -> Void) {
+        self.title = title
+        self.detail = detail
+        self.action = action
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button(title, action: action).controlSize(.small)
+            PanelMicroText(text: detail)
+        }
+    }
+}
 struct MenuIconButton: View {
     let systemImage: String
     let help: String
@@ -201,34 +290,22 @@ struct MenuIconButton: View {
     }
 }
 
-struct MenuStatColumn: View {
-    let title: String
-    let value: String
-    let percent: Double
-    let color: Color
 
-    private var barColor: Color {
-        if percent > 0.9 { return .red }
-        if percent > 0.75 { return .orange }
-        return color
-    }
+struct MenuPanelPopover<Content: View>: View {
+    @ViewBuilder var content: () -> Content
+    @State private var height: CGFloat = 600
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text(title).font(.system(size: 10.5, weight: .medium)).foregroundStyle(.secondary)
-                Spacer(minLength: 0)
-                Text(value).font(.system(size: 11, weight: .semibold, design: .rounded)).foregroundStyle(barColor)
-                    .lineLimit(1)
-            }
-            GeometryReader { geo in
-                ZStack(alignment: .leading) {
-                    Capsule().fill(Color.gray.opacity(0.15))
-                    Capsule().fill(barColor.gradient).frame(width: geo.size.width * min(max(percent, 0), 1))
+        ScrollView {
+            content()
+                .background {
+                    GeometryReader { geometry in
+                        Color.clear
+                            .onAppear { height = geometry.size.height }
+                            .onChange(of: geometry.size.height) { _, value in height = value }
+                    }
                 }
-            }
-            .frame(height: 4)
         }
-        .frame(maxWidth: .infinity)
+        .frame(width: 300, height: min(height, 600))
     }
 }

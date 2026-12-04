@@ -14,22 +14,26 @@ struct SettingsView: View {
     @AppStorage(SettingsTab.storageKey) private var tab = SettingsTab.general
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 16) {
-                // Header
-                headerCard
+        if tab == .menuPanel {
+            MenuPanelView()
+        } else {
+            ScrollView {
+                VStack(spacing: 16) {
+                    headerCard
 
-                switch tab {
-                case .general: generalTab
-                case .cleaning: cleaningTab
-                case .clipboard: clipboardTab
-                case .updates: updatesTab
+                    switch tab {
+                    case .general: generalTab
+                    case .cleaning: cleaningTab
+                    case .clipboard: clipboardTab
+                    case .updates: updatesTab
+                    case .menuPanel: EmptyView()
+                    }
                 }
+                .padding(20)
             }
-            .padding(20)
+            .background(background)
+            .onAppear { accessibilityTrusted = PasteService.isAccessibilityTrusted }
         }
-        .background(background)
-        .onAppear { accessibilityTrusted = PasteService.isAccessibilityTrusted }
     }
 
     @ViewBuilder private var cleaningTab: some View {
@@ -314,15 +318,16 @@ struct SettingsView: View {
 }
 
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, cleaning, clipboard, updates
+    case general, cleaning, clipboard, updates, menuPanel
 
     static let storageKey = "settings.tab"
 
     var id: String { rawValue }
-    var title: String { rawValue.capitalized }
+    var title: String { self == .menuPanel ? "Menu Panel" : rawValue.capitalized }
 
     var icon: String {
         switch self {
+        case .menuPanel: "slider.horizontal.3"
         case .general: "gearshape.fill"
         case .cleaning: "sparkles"
         case .clipboard: "doc.on.clipboard"
@@ -332,6 +337,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
     var color: Color {
         switch self {
+        case .menuPanel: .blue
         case .general: .gray
         case .cleaning: .green
         case .clipboard: .indigo
@@ -341,6 +347,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
+        case .menuPanel: "Layout and live preview"
         case .general: "Menu bar and open at login"
         case .cleaning: "Scan scope and safety checks"
         case .clipboard: "History, shortcut and privacy"
