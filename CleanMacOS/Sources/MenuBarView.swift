@@ -303,7 +303,7 @@ struct MenuPanelTile<Content: View>: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(10)
-        .background(section.tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 10))
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
         .tint(section.tint)
     }
 }
@@ -348,7 +348,7 @@ struct MenuPanelCompactTile<Accessory: View>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .background(section.tint.opacity(0.16), in: RoundedRectangle(cornerRadius: 10))
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
         .overlay(alignment: .topTrailing) { accessory().padding(10) }
     }
 }

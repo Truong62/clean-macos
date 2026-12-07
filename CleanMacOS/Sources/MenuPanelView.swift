@@ -73,7 +73,7 @@ struct MenuPanelView: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(section.tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
+        .background(Color.primary.opacity(0.04), in: RoundedRectangle(cornerRadius: 8))
     }
 
     private func moveButton(_ section: MenuPanelSection, by offset: Int, title: String, symbol: String) -> some View {
