@@ -44,6 +44,7 @@ struct MenuPanelView: View {
                             .accessibilityHidden(true)
                             .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
                     }
+                    .scrollIndicators(.never)
                 }.frame(width: 300)
             }
         }

@@ -417,6 +417,7 @@ struct MenuPanelPopover<Content: View>: View {
                     }
                 }
         }
+        .scrollIndicators(.never)
         .frame(width: 300, height: min(height, 600))
     }
 }
