@@ -8,6 +8,19 @@
 
     <!-- Paste new <item> blocks here when releasing (newest first) -->
     <item>
+      <title>Version 1.0.65</title>
+      <pubDate>Mon, 07 Dec 2026 09:06:58 +0700</pubDate>
+      <sparkle:version>66</sparkle:version>
+      <sparkle:shortVersionString>1.0.65</sparkle:shortVersionString>
+      <description><![CDATA[
+        <ul><li>Menu bar panel tiles use calm grey backgrounds; colour stays on icons, numbers and bars</li><li>Fixed the menu bar panel and its preview breaking when many sections are on: the scroll bar no longer squeezes the panel or cuts its edge</li></ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/Truong62/clean-macos/releases/download/v1.0.65/MacKit-1.0.65.dmg"
+        type="application/octet-stream"
+        sparkle:edSignature="KuSZIWSpKqDgG02MiGCzVL1F1bMj9c+JFH87Lei0W7NehH9hKYMb3E8UJqjS45NFyDE42eLft0xusPJf7OCsDw==" length="11073508" />
+    </item>
+    <item>
       <title>Version 1.0.64</title>
       <pubDate>Fri, 04 Dec 2026 17:57:41 +0700</pubDate>
       <sparkle:version>65</sparkle:version>
