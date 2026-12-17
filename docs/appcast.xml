@@ -8,6 +8,19 @@
 
     <!-- Paste new <item> blocks here when releasing (newest first) -->
     <item>
+      <title>Version 1.0.67</title>
+      <pubDate>Thu, 17 Dec 2026 12:07:56 +0700</pubDate>
+      <sparkle:version>68</sparkle:version>
+      <sparkle:shortVersionString>1.0.67</sparkle:shortVersionString>
+      <description><![CDATA[
+        <ul><li>The mackit command is now installed with the app. Open MacKit once and it is ready</li><li>New AI Assistant page, also in Settings: one button lets Claude Code, Codex, Gemini CLI and GitHub Copilot clean this Mac for you</li><li>Deeper scan in Clean Disk and mackit: forgotten browser copies, caches inside apps such as Slack and VS Code, old versions of AI tools, npm, Yarn and pnpm downloads, old installers</li><li>Sign-ins, browser profiles and personal files stay untouched. Optional downloads are never part of Select All</li><li>mackit shows its progress, prints a short readable summary and scans about twice as fast</li></ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/Truong62/clean-macos/releases/download/v1.0.67/MacKit-1.0.67.dmg"
+        type="application/octet-stream"
+        sparkle:edSignature="NPdHi0najJkfxaKe3IKjvQSOxQb5GhyMgtvMQ+K3euQORkt068F7jkFUqVmrgkYqouvfL3cF3jRCzIZ4EaXUCA==" length="11360543" />
+    </item>
+    <item>
       <title>Version 1.0.66</title>
       <pubDate>Thu, 17 Dec 2026 10:40:29 +0700</pubDate>
       <sparkle:version>67</sparkle:version>
