@@ -15,9 +15,9 @@
 - [x] Root integration: tests in CleanDiskActionsTests.swift assert review items never enter select-all and always require confirmation even if preference off. Wire specialized sections into CleanDiskView, preserve root selection, provide explicit per-item confirmation and result/error microtext. Update CleanResultsView for moved versus observed free space. Add large-file duplicate, destination picker and iCloud actions with selection snapshots and single-operation busy gates.
 - [x] Root review: inspect all new destructive call sites, injected defaults, timeouts, cancellation, source identity retention, symlink handling, manual selection and retries. Independent worker reviews final integration after implementation.
 - [x] Verification: run focused tests, then `make test-clt`, release build, signed app validation, fixture-backed UI preview and CLI help smoke checks. Fix failures before publication. No real user-data cleanup test.
-- [ ] Release: check latest remote version and unchanged upstream; increment project.yml marketing/build, package via scripts/package.sh, verify exact signed DMG length/signature, publish GitHub release and matching docs/appcast.xml, verify remote asset/feed.
-- [ ] Cleanup: inventory only MacKit generated dev outputs; remove confirmed obsolete local builds after release verification. Preserve active processes/builds, source, preferences, signing material and latest release. Record exact removed paths and recovered bytes.
-- [ ] Update brain with final version, architecture/safety decisions, verification limits and release link; run brain lint; report in current thread.
+- [x] Release: check latest remote version and unchanged upstream; increment project.yml marketing/build, package via scripts/package.sh, verify exact signed DMG length/signature, publish GitHub release and matching docs/appcast.xml, verify remote asset/feed.
+- [x] Cleanup: inventory only MacKit generated dev outputs; remove confirmed obsolete local builds after release verification. Preserve active processes/builds, source, preferences, signing material and latest release. Record exact removed paths and recovered bytes.
+- [x] Update brain with final version, architecture/safety decisions, verification limits and release link; run brain lint; report in current thread.
 
 ## UI decisions
 
