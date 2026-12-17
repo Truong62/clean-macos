@@ -329,7 +329,7 @@ extension DeepScan {
                 let size = first ? ScannerService.calculateDirSize(path: path, timeout: 30) : privateBytes(path, layouts[version] ?? [])
                 return item(path, browser + " " + version, "An unused copy left by the browser.", bytes: size, spare: true)
             }.compactMap { $0 }
-            if let group = Self.group(items, name: "Old " + browser + " copies", key: "copies/" + id, detail: "Only space not shared with other copies is counted.") {
+            if let group = Self.group(items, name: "Old " + browser + " copies", key: "copies/" + id, detail: "Left behind after updates. The browser no longer uses them.") {
                 groups.append(group)
             }
         }

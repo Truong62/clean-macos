@@ -225,13 +225,12 @@ struct AIAssistantTests {
         }
     }
 
-    @Test func sandboxAndProcessFailures() throws {
-        for command in [CleanCommand.processes, .stop([42], isConfirmed: false), .stop([42], isConfirmed: true),
-                        .clean(.safe, isConfirmed: true), .clean(.system, isConfirmed: true), .clean(.paths(["x"]), isConfirmed: true)] {
-            #expect(throws: CleanCLIError.sandbox) { try CleanCLI.validate(command, sandboxed: true) }
+    @Test func sandboxAndProcessFailures() async throws {
+        for command in [CleanCommand.scan, .processes, .stop([42], isConfirmed: true), .clean(.safe, isConfirmed: false), .clean(.safe, isConfirmed: true)] {
+            await #expect(throws: CleanCLIError.sandbox) {
+                try await CleanCLI.perform(command, progress: CLIProgress(terminal: false), readable: false, sandboxed: true)
+            }
         }
-        try CleanCLI.validate(.scan, sandboxed: true)
-        try CleanCLI.validate(.clean(.safe, isConfirmed: false), sandboxed: true)
         for status: Int32 in [0, 1] {
             #expect(throws: CleanCLIError.processList) { try ProcessAudit.parseSamples(.init(status: status, output: "", error: "")) }
         }

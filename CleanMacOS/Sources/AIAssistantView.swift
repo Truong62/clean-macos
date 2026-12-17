@@ -3,14 +3,20 @@ import SwiftUI
 private struct AssistantAction: View {
     let title: String
     let detail: String
+    var isMain = false
     let action: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            Button(title, action: action)
+            if isMain {
+                Button(action: action) {
+                    Text(title).bold().foregroundStyle(.white).padding(.horizontal, 18).padding(.vertical, 8)
+                        .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 8))
+                }
                 .buttonStyle(.plain)
-                .bold()
-                .foregroundStyle(Color.accentColor)
+            } else {
+                Button(title, action: action).buttonStyle(.plain).bold().foregroundStyle(Color.accentColor)
+            }
             Text(detail).font(.caption)
         }
     }
@@ -28,7 +34,7 @@ struct AssistantInvitation: View {
                 Text("You use \(firstApp). Let it look after this Mac.").bold()
                 Text("Ask it to clean up or to find what slows your Mac down.")
                 HStack(alignment: .top, spacing: 32) {
-                    AssistantAction(title: "Set Up", detail: "Open AI Assistant.", action: open)
+                    AssistantAction(title: "Set Up", detail: "Open AI Assistant.", isMain: true, action: open)
                     AssistantAction(title: "Not Now", detail: "Hide this suggestion for good.") { dismissed = true }
                 }
             }
@@ -89,7 +95,7 @@ struct AIAssistantView: View {
                     }
                 } else if !apps.isEmpty {
                     Text("Found on this Mac: \(apps.joined(separator: ", "))").bold()
-                    AssistantAction(title: "Turn On", detail: "Adds MacKit to your AI apps. You can turn it off here at any time.") {
+                    AssistantAction(title: "Turn On", detail: "Adds MacKit to your AI apps. You can turn it off here at any time.", isMain: true) {
                         Task { await model.withFullDiskAccess { AIAssistantSetup().update(true) } }
                     }
                 }

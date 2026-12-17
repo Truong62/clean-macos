@@ -68,7 +68,7 @@ enum CleanCLIError: LocalizedError, Equatable {
               mackit processes
               mackit stop --pid <pid> [--pid <pid>] [--yes]
             """
-        case .sandbox: "This command runs inside a sandbox, so MacKit cannot see or change anything. Run the same command again outside the sandbox."
+        case .sandbox: "This command runs inside a sandbox, so MacKit cannot see the whole Mac. Run the same command again outside the sandbox."
         case .processList: "MacKit could not read the list of running processes. Try again outside the sandbox."
         case .noDiskAccess: "MacKit needs Full Disk Access. Open System Settings, Privacy & Security, Full Disk Access, turn on MacKit, then try again."
         case .notInScan(let paths): "Not in the current scan, nothing was deleted: \(paths.joined(separator: ", "))"
@@ -199,20 +199,12 @@ enum CleanCLI {
         dispatchMain()
     }
 
-    static func validate(_ command: CleanCommand, sandboxed: Bool) throws {
-        guard sandboxed else { return }
-        switch command {
-        case .processes, .stop, .clean(_, true): throw CleanCLIError.sandbox
-        case .scan, .clean(_, false): break
-        }
-    }
-
-    static func perform(_ command: CleanCommand, progress: CLIProgress, readable: Bool) async throws -> Data {
+    static func perform(_ command: CleanCommand, progress: CLIProgress, readable: Bool, sandboxed: Bool = CLIEnvironment.sandboxed) async throws -> Data {
         func output<T: Encodable>(_ report: T, _ text: (T) -> String) throws -> Data {
             if readable { return Data(text(report).utf8) }
             return try encode(report, pretty: true)
         }
-        try validate(command, sandboxed: CLIEnvironment.sandboxed)
+        guard !sandboxed else { throw CleanCLIError.sandbox }
         switch command {
         case .scan, .clean:
             if !AppViewModel.probeFullDiskAccess() {
