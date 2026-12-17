@@ -89,11 +89,13 @@ struct DeepScan {
         let context = CleanContext(home: home, userTemp: darwin + "/T", userCache: darwin + "/C", runningApps: running, now: now) { _ in nil }
         let candidate = Artifact(path: policyPath, name: (path as NSString).lastPathComponent, size: size, category: category,
                                  description: detail, needsSudo: admin, isPersonalData: personal)
-        let verdict = CleanPolicy.verdict(for: candidate, facts: facts, in: context)
-        if verdict.tier == .manual && !personal { return nil }
+        let found = CleanPolicy.verdict(for: candidate, facts: facts, in: context)
+        if found.tier == .manual && !personal { return nil }
+        let verdict = found.reason == CleanPolicy.unknownReason ? CleanVerdict(tier: found.tier, reason: detail) : found
+        let isUsed = facts.isOpen || verdict.reason == CleanPolicy.runningReason
         return Artifact(path: path, name: name, size: size, category: category, description: detail, needsSudo: admin,
-                        warning: verdict.tier == .review ? (facts.isOpen || verdict.reason == "The app is running" ? verdict.reason : detail) : nil,
-                        isPersonalData: personal, scanVerdict: verdict, requiresSelection: path.hasPrefix(home + "/Downloads/"))
+                        warning: verdict.tier == .review ? (isUsed ? verdict.reason : detail) : nil,
+                        isPersonalData: personal, scanVerdict: verdict, requiresSelection: verdict.tier == .review && !isUsed)
     }
 
     static func group(_ children: [Artifact], name: String, key: String, detail: String) -> Artifact? {
@@ -101,7 +103,7 @@ struct DeepScan {
         let risk = children.first { $0.scanVerdict?.tier == .review } ?? first
         return Artifact(path: "mackit:" + key, name: name, size: children.reduce(0) { $0 + $1.size }, category: first.category,
                         description: detail, needsSudo: first.needsSudo, warning: risk.warning, children: children,
-                        scanVerdict: risk.scanVerdict, isGroup: true)
+                        scanVerdict: risk.scanVerdict, isGroup: true, requiresSelection: children.contains(where: \.requiresSelection))
     }
 
     private func applicationCaches() -> [Artifact] {
@@ -206,7 +208,7 @@ struct DeepScan {
         }
         let captures = groups + "/group.com.apple.screencapture/ScreenRecordings"
         for name in entries(captures) {
-            add(item(captures + "/" + name, name, "A screen recording that was never saved", category: .personal, personal: true))
+            add(item(captures + "/" + name, "Unsaved screen recording", "A screen recording that was never saved", category: .personal, personal: true))
         }
         for name in entries(root + "/private/var/log") where CleanPolicy.rotated(name) {
             let path = root + "/private/var/log/" + name

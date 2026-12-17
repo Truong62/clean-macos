@@ -47,7 +47,7 @@ enum CleanInventory {
         }
         let context = CleanContext(home: home, userTemp: userTemp, userCache: userCache, runningApps: Set(apps), now: .now,
                                    project: GitProject.state(of:))
-        let openPaths = await open.value ?? []
+        let openPaths = await open.value
         let artifacts = await found + children + docker
         let inspected = observations.withLock { $0 }
         progress.begin("Checking what is safe to remove", total: artifacts.count)
@@ -59,7 +59,7 @@ enum CleanInventory {
             var facts = ItemFacts()
             if !artifact.isPersonalData, !artifact.reclaim.isCommand, patterns[artifact.name] == nil {
                 facts = inspected[artifact.path] ?? FolderInspector.inspect(artifact.path)
-                facts.isOpen = openPaths.contains(CleanPolicy.normalized(artifact.path))
+                facts.isOpen = openPaths?.contains(CleanPolicy.normalized(artifact.path)) ?? true
             }
             return CleanItem(artifact: artifact, verdict: CleanPolicy.verdict(for: artifact, facts: facts, in: context))
         }

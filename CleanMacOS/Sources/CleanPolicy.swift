@@ -38,6 +38,8 @@ struct CleanContext {
 }
 
 enum CleanPolicy {
+    static let unknownReason = "Not known to be rebuilt automatically"
+    static let runningReason = "The app is running"
     static let projectIdleInterval: TimeInterval = 30 * 86_400
     static let tempIdleInterval: TimeInterval = 3 * 86_400
     static let safeCommands: Set<String> = ["brew cleanup", "docker builder prune -af", "docker image prune -f"]
@@ -178,7 +180,7 @@ enum CleanPolicy {
             return busyVerdict(facts) ?? .init(tier: .safe, reason: "Cache, downloaded again when needed")
         }
         if ScannerService.patternMap()[artifact.name] != nil { return projectVerdict(for: artifact, in: context) }
-        return .init(tier: .review, reason: "Not known to be rebuilt automatically")
+        return .init(tier: .review, reason: unknownReason)
     }
 
     static func normalized(_ path: String) -> String {
@@ -237,7 +239,7 @@ enum CleanPolicy {
             return .init(tier: .review, reason: "May belong to an account or iCloud")
         }
         if let busy = busyVerdict(facts) { return busy }
-        if isOwned(owner, byRunning: context.runningApps) { return .init(tier: .review, reason: "The app is running") }
+        if isOwned(owner, byRunning: context.runningApps) { return .init(tier: .review, reason: runningReason) }
         return .init(tier: .safe, reason: "Cache, rebuilt by the app")
     }
 

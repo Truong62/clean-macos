@@ -40,6 +40,20 @@ struct CleanDiskActionsTests {
         #expect(vm.selectedArtifacts.isEmpty)
     }
 
+    @Test func confirmationCountsRowsAndShowsEachWarningOnce() throws {
+        let caches = (1...3).map { Artifact(path: "/x/\($0)", name: "Cache", size: 1, category: .caches, description: "", needsSudo: false, warning: "The app is running") }
+        let slack = try #require(DeepScan.group(caches, name: "Slack caches", key: "cache/Slack", detail: ""))
+        let media = Artifact(path: "/x/media", name: "Telegram media", size: 1, category: .media, description: "", needsSudo: false, requiresSelection: true)
+        let vm = AppViewModel()
+        vm.artifacts = [slack, media]
+        vm.selectAll()
+        #expect(vm.selectedArtifacts == [slack.id])
+        let message = vm.cleanConfirmationMessage
+        #expect(message.contains("Reclaim 1 item,"))
+        #expect(message.components(separatedBy: "The app is running").count == 2)
+        #expect(message.contains("Slack caches: The app is running"))
+    }
+
     @Test func scanningAMissingFolderReportsTheError() async {
         let vm = AppViewModel(probeAccess: { true })
         vm.scanPath = missingFolder

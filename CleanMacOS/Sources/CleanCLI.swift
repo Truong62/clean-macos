@@ -120,6 +120,7 @@ struct CleanReport: Codable {
     struct Entry: Codable {
         let path, size: String
         let error: String?
+        var name: String?
     }
 
     let date: Date
@@ -149,7 +150,7 @@ struct CleanAgent {
         guard isConfirmed else {
             let entries = { (tiers: [CleanTier]) in
                 items.filter { tiers.contains($0.verdict.tier) }.map {
-                    CleanReport.Entry(path: $0.artifact.path, size: $0.artifact.sizeHuman, error: nil)
+                    CleanReport.Entry(path: $0.artifact.path, size: $0.artifact.sizeHuman, error: nil, name: $0.artifact.isGroup ? $0.artifact.name : nil)
                 }
             }
             return CleanReport(date: now, isDryRun: true, deleted: entries([.safe, .system]), movedToTrash: entries([.review]), failed: [],
@@ -312,6 +313,10 @@ enum CommandOutput {
         terminal && term != "dumb" && !json
     }
 
+    private static func column(_ size: String) -> String {
+        size.padding(toLength: 10, withPad: " ", startingAt: 0)
+    }
+
     static func scan(_ report: ScanReport) -> String {
         let names = [("safe", "Safe to remove"), ("review", "Check first"), ("system", "Needs an administrator"), ("manual", "Keep or review in MacKit")]
         var lines = names.map { key, label in
@@ -319,7 +324,7 @@ enum CommandOutput {
             return "\(label): \(total?.size ?? "0 B") (\(total?.count ?? 0) items)"
         }
         lines.append("")
-        lines += report.items.prefix(10).map { "\($0.size)  \($0.name)  \($0.reason)" }
+        lines += report.items.prefix(10).map { "\(column($0.size)) \($0.name)  \($0.reason)" }
         lines.append("\nPreview safe cleanup with mackit clean --safe")
         return lines.joined(separator: "\n")
     }
@@ -328,7 +333,7 @@ enum CommandOutput {
         let count = report.deleted.count + report.movedToTrash.count
         let summary = report.isDryRun ? "Preview: \(count) items. Nothing was removed." :
             "Freed \(report.freed ?? "0 B"). Moved \(report.movedToTrash.count) items to the Trash."
-        let items = (report.deleted + report.movedToTrash).prefix(10).map { "\($0.size)  \($0.path)" }
+        let items = (report.deleted + report.movedToTrash).prefix(10).map { "\(column($0.size)) \($0.name ?? $0.path)" }
         let failures = report.failed.map { "Failed: \($0.path)  \($0.error ?? "Could not remove item")" }
         let next = report.isDryRun ? "To confirm, repeat this command with --yes" : "Check remaining space with mackit scan"
         return ([summary] + items + failures + [next]).joined(separator: "\n")

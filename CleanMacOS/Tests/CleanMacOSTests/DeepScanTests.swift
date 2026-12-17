@@ -57,6 +57,7 @@ struct DeepScanTests {
         #expect(chromeRow.targets.count == 4)
         #expect(chromeRow.scanVerdict?.tier == .review)
         #expect(chromeRow.warning != nil)
+        #expect(!chromeRow.requiresSelection)
         #expect(Set(rows.map(\.name)) == ["Chrome caches", "Slack caches", "Other caches", "Editor caches", "Google caches", "Adobe caches", "Container caches"])
         #expect(rows.first { $0.name == "Slack caches" }?.targets.count == 2)
         #expect(rows.first { $0.name == "Google caches" }?.scanVerdict?.tier == .review)
@@ -81,6 +82,8 @@ struct DeepScanTests {
         #expect(rows.count == 11)
         #expect(rows.filter { $0.scanVerdict?.tier == .safe }.count == 6)
         #expect(rows.filter { $0.warning != nil }.count == 5)
+        #expect(rows.filter(\.requiresSelection).count == 5)
+        #expect(!rows.contains { $0.scanVerdict?.reason == CleanPolicy.unknownReason })
         f.processes = ["node " + f.home + "/.npm/_npx/app/server.js"]
         let active = await f.scan()
         #expect(active.first { $0.path.hasSuffix("/_npx") }?.scanVerdict?.tier == .review)
@@ -117,7 +120,7 @@ struct DeepScanTests {
         #expect(try CleanAgent.choose(.safe, from: groupsByTier).flatMap(\.targets).map(\.name) == ["old"])
         #expect(groupsByTier.first { $0.verdict.tier == .review }?.targets.count == 2)
         #expect(rows.filter { $0.name == "Telegram media" }.map(\.path) == [groups + "x.ru.keepcoder.Telegram/a/b/postbox/media"])
-        #expect(rows.contains { $0.name == "Video wallpapers" && $0.warning != nil })
+        #expect(rows.contains { $0.name == "Video wallpapers" && $0.warning != nil && $0.requiresSelection })
         #expect(rows.contains { $0.isPersonalData && $0.description == "A screen recording that was never saved" })
     }
 
@@ -198,6 +201,10 @@ struct DeepScanTests {
         for phrase in ["Safe to remove", "Check first", "Needs an administrator", "Keep or review in MacKit", "mackit clean --safe"] {
             #expect(summary.contains(phrase))
         }
+        let preview = CleanReport(date: .now, isDryRun: true, deleted: [.init(path: "mackit:copies/x", size: "1 GB", error: nil, name: "Old Chrome copies")],
+                                  movedToTrash: [], failed: [], freed: nil, diskFree: nil)
+        #expect(CommandOutput.clean(preview).contains("Old Chrome copies"))
+        #expect(!CommandOutput.clean(preview).contains("mackit:"))
         let cleanup = CleanReport(date: .now, isDryRun: false, deleted: [], movedToTrash: [],
                                   failed: [.init(path: "work", size: "1 MB", error: "Busy")], freed: "0 B", diskFree: nil)
         #expect(CommandOutput.clean(cleanup).contains("Busy"))

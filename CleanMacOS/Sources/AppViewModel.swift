@@ -128,8 +128,9 @@ final class AppViewModel: ObservableObject {
 
     /// Detailed confirmation text that calls out any commands to be run and destructive warnings.
     var cleanConfirmationMessage: String {
-        let selected = Self.removingDescendants(from: allArtifacts.filter { selectedArtifacts.contains($0.id) })
-        var lines = ["Reclaim \(selected.count) item(s) — about \(formatBytes(selectedSize))."]
+        let rows = allArtifacts.filter { selectedArtifacts.contains($0.id) }
+        let selected = Self.removingDescendants(from: rows)
+        var lines = ["Reclaim \(rows.count) \(rows.count == 1 ? "item" : "items"), about \(formatBytes(selectedSize))."]
 
         let commands = selected.compactMap { $0.reclaim.commandString }
         if !commands.isEmpty {
@@ -145,8 +146,7 @@ final class AppViewModel: ObservableObject {
             lines.append("🔑 System items selected — macOS will ask for your administrator password.")
         }
 
-        let warnings = selected.compactMap(\.warning)
-        for warning in warnings {
+        for warning in rows.compactMap({ row in row.warning.map { row.name + ": " + $0 } }) {
             lines.append("⚠️ " + warning)
         }
 
@@ -174,7 +174,7 @@ final class AppViewModel: ObservableObject {
             })
             guard scanID == id else { return }
             let minBytes = Int64(minFileSizeMB) * 1_048_576
-            artifacts = found.filter { $0.size >= minBytes || $0.scanVerdict != nil }
+            artifacts = found.filter { $0.size >= minBytes }
             if !isCleaning {
                 statusMessage = "Found \(artifacts.count) items (\(formatBytes(totalCleanableSize)) cleanable)"
             }
