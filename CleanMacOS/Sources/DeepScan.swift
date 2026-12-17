@@ -34,8 +34,9 @@ struct DeepScan {
         async let caches = applicationCaches()
         async let copies = browserCopies()
         async let tools = oldVersions()
+        async let packages = packageCaches()
         async let other = otherLocations()
-        return await caches + copies + tools + other
+        return await caches + copies + tools + packages + other
     }
 
     private func entries(_ path: String) -> [String] {
@@ -79,7 +80,7 @@ struct DeepScan {
             facts = measurement.facts
             size = measurement.size
         }
-        guard size > 0 else { return nil }
+        guard size > 0 || spare else { return nil }
         facts.isOpen = busy(path) || inUse
         facts.regularFile = status.st_mode & S_IFMT == S_IFREG
         facts.chromiumCache = chromium
@@ -114,7 +115,7 @@ struct DeepScan {
                 let relative = String(child.dropFirst(home.count + 1))
                 let chromium = name == "Cache" && (directory(child + "/Cache_Data") ||
                     (info(child + "/index") != nil && info(child + "/data_0") != nil) ||
-                    siblings.contains { ["Code Cache", "GPUCache", "Local Storage"].contains($0) })
+                    siblings.contains { ["Code Cache", "GPUCache", "Local Storage"].contains($0) && directory(path + "/" + $0) })
                 if let owner = CleanPolicy.supportOwner(relative, chromium: chromium) {
                     if let row = item(child, name, "Files that \(owner) can rebuild.", chromium: chromium) {
                         groups[owner, default: []].append(row)
@@ -132,26 +133,32 @@ struct DeepScan {
             if directory(folder), inside(folder, home) { walk(folder, depth: 0) }
         }
         return groups.keys.sorted().compactMap { owner in
-            let label = owner == "Code" ? "VS Code" : owner
+            let label = ["Code": "VS Code", "orca": "Orca", "discord": "Discord"][owner] ?? owner
             return Self.group(groups[owner] ?? [], name: label + " caches", key: "cache/" + owner, detail: "Files that \(label) can rebuild.")
         }
+    }
+
+    private func packageCaches() -> [Artifact] {
+        let downloads = [
+            (".npm/_npx", "Temporary npm tools"), (".npm/_logs", "npm logs"), (".bun/install/cache", "Bun downloads"),
+            (".nvm/.cache", "Node downloads"), (".yarn/berry/cache", "Yarn packages"), ("Library/pnpm/store", "pnpm packages"),
+            ("Library/iTunes/iPhone Software Updates", "iPhone software updates"),
+            ("Library/iTunes/iPad Software Updates", "iPad software updates"),
+            ("Library/Application Support/com.apple.wallpaper/aerials/videos", "Video wallpapers")
+        ]
+        return ScannerService.parallelMap(downloads, workers: 4) { path, name -> Artifact? in
+            let full = home + "/" + path
+            guard directory(full) else { return nil }
+            let used = path == ".npm/_npx" && (processes?.contains { $0.contains(full) } ?? true)
+            let detail = name.hasSuffix("packages") ? "Projects may still read these files directly." :
+                name == "Video wallpapers" ? "You may still use these videos as wallpaper." : "These files can be downloaded or created again."
+            return item(full, name, detail, inUse: used)
+        }.compactMap { $0 }
     }
 
     private func otherLocations() -> [Artifact] {
         var rows: [Artifact] = []
         func add(_ row: Artifact?) { if let row { rows.append(row) } }
-        for (path, name) in [(".npm/_npx", "Temporary npm tools"), (".npm/_logs", "npm logs"), (".bun/install/cache", "Bun downloads"),
-                             (".nvm/.cache", "Node downloads"), (".yarn/berry/cache", "Yarn packages"), ("Library/pnpm/store", "pnpm packages"),
-                             ("Library/iTunes/iPhone Software Updates", "iPhone software updates"),
-                             ("Library/iTunes/iPad Software Updates", "iPad software updates"),
-                             ("Library/Application Support/com.apple.wallpaper/aerials/videos", "Video wallpapers")] {
-            let full = home + "/" + path
-            guard directory(full) else { continue }
-            let used = path == ".npm/_npx" && (processes?.contains { $0.contains(full) } ?? true)
-            let detail = name.hasSuffix("packages") ? "Projects may still read these files directly." :
-                name == "Video wallpapers" ? "You may still use these videos as wallpaper." : "These files can be downloaded or created again."
-            add(item(full, name, detail, inUse: used))
-        }
         let ignored = [".cache", ".ssh", ".gnupg", ".aws", ".kube", ".docker", ".config"]
         for app in entries(home) where app.hasPrefix(".") && !ignored.contains(app) {
             let base = home + "/" + app
@@ -225,7 +232,8 @@ extension DeepScan {
             let command = URL(fileURLWithPath: home + "/.local/bin/" + tool).resolvingSymlinksInPath().path
             let names = entries(directoryPath).filter { $0.first?.isNumber == true || $0.hasPrefix("v") && $0.dropFirst().first?.isNumber == true }
             let newest = names.max { $0.compare($1, options: .numeric) == .orderedAscending }
-            var kept = [active, command, target] + processes
+            let references = [active, command, target] + processes
+            var kept = Set<String>()
             var candidates: [(String, String, String?)] = []
             for name in names {
                 let path = directoryPath + "/" + name
@@ -238,14 +246,15 @@ extension DeepScan {
                     guard directory(data), inside(data, home), URL(fileURLWithPath: path).resolvingSymlinksInPath().path.hasPrefix(data + "/") else { continue }
                     link = path
                 }
-                if name == newest || kept.contains(where: { $0.contains(path) || $0.contains(data) }) {
-                    kept.append(data)
+                if name == newest || references.contains(where: { $0.contains(path) || $0.contains(data) }) {
+                    kept.insert(data)
                 } else {
                     candidates.append((name, data, link))
                 }
             }
+            let counts = Dictionary(grouping: candidates, by: { $0.1 })
             return candidates.compactMap { name, data, link in
-                guard !kept.contains(data), !busy(data), var row = item(data, label + " " + name,
+                guard counts[data]?.count == 1, !kept.contains(data), !busy(data), var row = item(data, label + " " + name,
                     "Keep this version if a project still needs it.", category: .developer) else { return nil }
                 row.versionLink = link
                 return row
@@ -290,18 +299,19 @@ extension DeepScan {
             var retained = Set<String>()
             var eligible: [(path: String, version: String)] = []
             var browser = ""
-            for (index, copy) in copies.enumerated() {
+            for copy in copies {
                 let contents = entries(copy.path)
                 guard contents.count == 1, let bundle = contents.first, bundle.hasSuffix(".app.bundle"),
                       directory(copy.path + "/" + bundle), let version = Self.version(copy.path + "/" + bundle) else { continue }
                 let app = String(bundle.dropLast(".bundle".count))
-                if browser.isEmpty {
+                let newest = browser.isEmpty
+                if newest {
                     browser = String(app.dropLast(4))
                     for base in [root, home] {
                         if let installed = Self.version(base + "/Applications/" + app) { retained.insert(installed) }
                     }
                 }
-                guard index > 0, copy.date < cutoff, !busy(copy.path) else {
+                guard !newest, copy.date < cutoff, !busy(copy.path) else {
                     retained.insert(version)
                     continue
                 }
@@ -309,7 +319,8 @@ extension DeepScan {
             }
             var layouts: [String: [String]] = [:]
             for copy in eligible where layouts[copy.version] == nil {
-                layouts[copy.version] = FileManager.default.subpaths(atPath: copy.path) ?? []
+                let names = FileManager.default.subpaths(atPath: copy.path) ?? []
+                layouts[copy.version] = names.filter { !directory(copy.path + "/" + $0) }
             }
             let jobs = eligible.map { ($0.path, $0.version, retained.insert($0.version).inserted) }
             let items = ScannerService.parallelMap(jobs, workers: 4) { path, version, first in

@@ -90,6 +90,7 @@ enum CleanPolicy {
         if ["dmg", "pkg", "iso", "xip"].contains(ext) { return age >= 30 * 86_400 }
         return !open && ["crdownload", "part", "download"].contains(ext) && age >= 7 * 86_400
     }
+
     static let knownToolCaches: Set<String> = [
         "bun", "ccusage", "deno", "go-build", "node", "node-gyp", "pip", "pkg", "pnpm", "pre-commit", "prisma", "ruff", "turbo",
         "typescript", "uv", "yarn",
@@ -131,7 +132,8 @@ enum CleanPolicy {
                 : .init(tier: .manual, reason: "Runs a command that cannot be undone")
         }
         let path = normalized(artifact.path)
-        let relative = path.hasPrefix(context.home + "/") ? String(path.dropFirst(context.home.count + 1)) : nil
+        let home = normalized(context.home)
+        let relative = path.hasPrefix(home + "/") ? String(path.dropFirst(home.count + 1)) : nil
         if artifact.isPersonalData || artifact.category == .personal { return .init(tier: .manual, reason: "Personal data") }
         if facts.hasSignInData { return .init(tier: .manual, reason: "Contains sign-in data") }
         if facts.spareClone && !facts.isOpen {
@@ -143,10 +145,12 @@ enum CleanPolicy {
                oldDownload(artifact.name, age: context.now.timeIntervalSince(facts.lastChange), open: facts.isOpen) {
                 return .init(tier: .review, reason: "An old installer or unfinished download you may still want")
             }
-            if let owner = supportOwner(relative, chromium: facts.chromiumCache) {
+            let personal = personalHomeFolders.contains { relative == $0 || relative.hasPrefix($0 + "/") }
+            let profile = relative.hasPrefix("Library/Application Support/Google/Chrome/") || relative.hasPrefix("Library/Application Support/Firefox/")
+            if !personal || profile, let owner = supportOwner(relative, chromium: facts.chromiumCache) {
                 return cacheVerdict(owner: owner, facts, context)
             }
-            if personalHomeFolders.contains(where: { relative == $0 || relative.hasPrefix($0 + "/") })
+            if personal
                 || relative.hasPrefix("Library/Group Containers/group.com.apple.screencapture/ScreenRecordings/") {
                 return .init(tier: .manual, reason: "Personal data")
             }

@@ -503,9 +503,10 @@ final class ScannerService: Sendable {
             !paths.contains(item.path) && !targets.contains { item.path.hasPrefix($0.path + "/") }
         }.map { item in
             var row = item
-            for target in targets where target.path.hasPrefix(item.path + "/") {
-                row.size = max(0, row.size - target.size)
-            }
+            let full = row.size + row.separatelyListedBytes
+            let separate = targets.filter { $0.path.hasPrefix(item.path + "/") }.reduce(Int64(0)) { $0 + $1.size }
+            row.separatelyListedBytes = min(full, separate)
+            row.size = full - row.separatelyListedBytes
             return row
         }
         return (existing + deep).sorted { $0.size > $1.size }

@@ -112,6 +112,10 @@ struct DeepScanTests {
         let temporary = try #require(rows.first { $0.name == "Temporary files of apps" })
         #expect(temporary.targets.count == 3)
         #expect(temporary.targets.filter { $0.scanVerdict?.tier == .safe }.map(\.name) == ["old"])
+        let item = CleanItem(artifact: temporary, verdict: try #require(temporary.scanVerdict), members: temporary.targets)
+        let groupsByTier = CleanInventory.grouped([item], in: [])
+        #expect(try CleanAgent.choose(.safe, from: groupsByTier).flatMap(\.targets).map(\.name) == ["old"])
+        #expect(groupsByTier.first { $0.verdict.tier == .review }?.targets.count == 2)
         #expect(rows.filter { $0.name == "Telegram media" }.map(\.path) == [groups + "x.ru.keepcoder.Telegram/a/b/postbox/media"])
         #expect(rows.contains { $0.name == "Video wallpapers" && $0.warning != nil })
         #expect(rows.contains { $0.isPersonalData && $0.description == "A screen recording that was never saved" })
@@ -181,11 +185,26 @@ struct DeepScanTests {
         let rows = await f.scan()
         let row = try #require(rows.first)
         #expect(row.scanVerdict?.tier == .safe)
-        #expect(row.targets.count == 4)
+        #expect(row.targets.count == 3)
+        #expect(row.targets.allSatisfy { !$0.path.hasSuffix(".4") && !$0.path.hasSuffix(".3") })
         #expect(row.targets.filter { $0.size == 41 }.count == 2)
         f.launches = ["example": Date.distantPast]
         let running = await f.scan()
         #expect(running.isEmpty)
+    }
+
+    @Test func shortReportsIncludeFailuresAndNextSteps() {
+        let summary = CommandOutput.scan(ScanReport(items: [], diskFree: nil))
+        for phrase in ["Safe to remove", "Check first", "Needs an administrator", "Keep or review in MacKit", "mackit clean --safe"] {
+            #expect(summary.contains(phrase))
+        }
+        let cleanup = CleanReport(date: .now, isDryRun: false, deleted: [], movedToTrash: [],
+                                  failed: [.init(path: "work", size: "1 MB", error: "Busy")], freed: "0 B", diskFree: nil)
+        #expect(CommandOutput.clean(cleanup).contains("Busy"))
+        let stop = StopReport(date: .now, isDryRun: false, stopped: [], failed: [.init(pid: 123, name: "Example", error: "Still running")])
+        #expect(CommandOutput.stop(stop).contains("Still running"))
+        let report = ProcessReport(memory: .init(used: "1 GB", total: "8 GB", pressure: "low", swap: "0 B"), items: [])
+        #expect(CommandOutput.processes(report).contains("1 GB of 8 GB"))
     }
 
     @Test func readableOutputIsOnlyForPeople() {

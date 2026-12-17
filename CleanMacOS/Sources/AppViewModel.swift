@@ -107,7 +107,7 @@ final class AppViewModel: ObservableObject {
 
     var selectedSize: Int64 {
         let selected = allArtifacts.filter { selectedArtifacts.contains($0.id) }
-        return Self.removingDescendants(from: selected).reduce(0) { $0 + $1.size }
+        return Self.removingDescendants(from: selected).reduce(0) { $0 + $1.size + $1.separatelyListedBytes }
     }
 
     var categoryCounts: [(ArtifactCategory, Int, Int64)] {
@@ -348,24 +348,21 @@ final class AppViewModel: ObservableObject {
     private func refreshedArtifacts(after results: [DeleteResult]) async -> [Artifact] {
         let current = artifacts
         return await Task.detached { [scanner] in
-            current.compactMap { artifact in
-                if artifact.isGroup {
-                    let remaining = artifact.targets.filter { child in
-                        !results.contains { $0.success && $0.path == child.path }
-                    }
-                    return DeepScan.group(remaining, name: artifact.name, key: String(artifact.path.dropFirst(7)), detail: artifact.description)
-                }
-                guard artifact.reclaim == .deletePath else {
-                    if results.contains(where: { $0.path == artifact.path && $0.success }) { return nil }
-                    return artifact
-                }
-                let affected = results.contains { result in
-                    result.path == artifact.path || result.path.hasPrefix(artifact.path + "/")
-                }
-                guard affected else { return artifact }
-                if results.contains(where: { $0.path == artifact.path && $0.success }) { return nil }
-                return scanner.remeasure(artifact) ?? artifact
+            func gone(_ path: String) -> Bool {
+                results.contains { $0.success && (path == $0.path || path.hasPrefix($0.path + "/")) }
             }
+            let remaining = current.compactMap { artifact -> Artifact? in
+                if artifact.isGroup {
+                    let children = artifact.targets.filter { !gone($0.path) }
+                    return DeepScan.group(children, name: artifact.name, key: String(artifact.path.dropFirst("mackit:".count)), detail: artifact.description)
+                }
+                if gone(artifact.path) { return nil }
+                if artifact.reclaim == .deletePath, results.contains(where: { $0.path == artifact.path || $0.path.hasPrefix(artifact.path + "/") }) {
+                    return scanner.remeasure(artifact) ?? artifact
+                }
+                return artifact
+            }
+            return ScannerService.merging(remaining.filter { $0.scanVerdict == nil }, with: remaining.filter { $0.scanVerdict != nil })
         }.value
     }
 

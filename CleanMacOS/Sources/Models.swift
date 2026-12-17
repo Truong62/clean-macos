@@ -98,6 +98,7 @@ struct Artifact: Identifiable, Hashable, Sendable {
     var isGroup = false
     var versionLink: String?
     var requiresSelection = false
+    var separatelyListedBytes: Int64 = 0
 
     var targets: [Artifact] { isGroup ? children ?? [] : [self] }
 

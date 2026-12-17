@@ -67,11 +67,11 @@ struct ArtifactTableView: View {
         }
         Divider()
         Button("Reveal in Finder") {
-            NSWorkspace.shared.activateFileViewerSelecting(items.map { URL(fileURLWithPath: $0.path) })
+            NSWorkspace.shared.activateFileViewerSelecting(items.flatMap(\.targets).map { URL(fileURLWithPath: $0.path) })
         }
         Button("Copy Path") {
             NSPasteboard.general.clearContents()
-            NSPasteboard.general.setString(items.map(\.path).joined(separator: "\n"), forType: .string)
+            NSPasteboard.general.setString(items.flatMap(\.targets).map(\.path).joined(separator: "\n"), forType: .string)
         }
     }
 
@@ -100,15 +100,14 @@ struct ArtifactTableView: View {
                             .help(warning)
                     }
                 }
-                Text((artifact.path as NSString).abbreviatingWithTildeInPath)
+                Text(artifact.isGroup ? artifact.description : (artifact.path as NSString).abbreviatingWithTildeInPath)
                     .font(.caption2)
-                    .fontDesign(.monospaced)
                     .foregroundStyle(.tertiary)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
         }
-        .help(artifact.description.isEmpty ? artifact.path : "\(artifact.description)\n\(artifact.path)")
+        .help(artifact.isGroup ? artifact.description : "\(artifact.description)\n\(artifact.path)")
     }
 
     private func tag(_ text: String, _ color: Color, help: String) -> some View {

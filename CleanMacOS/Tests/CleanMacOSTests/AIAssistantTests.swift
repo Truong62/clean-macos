@@ -28,7 +28,7 @@ struct AIAssistantTests {
         try Data().write(to: command)
         try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: command.path)
         let shared = ["local/bin", "brew/bin"].map { home.appendingPathComponent($0) }
-        try body(AIAssistantSetup(home: home, bundle: app, files: files, shared: shared), defaults)
+        try body(AIAssistantSetup(home: home, bundle: app, files: files, shared: shared, applications: home.appendingPathComponent("System/Applications")), defaults)
     }
 
     @Test(arguments: [".claude", ".codex", ".gemini", ".copilot"])
@@ -71,6 +71,30 @@ struct AIAssistantTests {
             moved.launch(defaults: defaults)
             #expect(try setup.files.destinationOfSymbolicLink(atPath: local).contains("MacKit.app/"))
             #expect(moved.ready == (first < 2))
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func developmentBuildKeepsInstalledCommand(perUser: Bool) throws {
+        try fixture { setup, defaults in
+            let folder = perUser ? setup.home.appendingPathComponent("Applications") : setup.applications
+            var installed = setup
+            installed.bundle = folder.appendingPathComponent("MacKit.app")
+            try setup.files.createDirectory(at: folder, withIntermediateDirectories: true)
+            try setup.files.createDirectory(at: setup.shared[0], withIntermediateDirectories: true)
+            try setup.files.copyItem(at: setup.bundle, to: installed.bundle)
+            installed.launch(defaults: defaults)
+            setup.launch(defaults: defaults)
+            #expect(setup.ready)
+            let bins = [setup.shared[0], setup.home.appendingPathComponent(".local/bin")]
+            for bin in bins {
+                #expect(try setup.files.destinationOfSymbolicLink(atPath: bin.path + "/mackit") == installed.bundle.path + "/Contents/Resources/mackit")
+            }
+            try setup.files.removeItem(at: installed.bundle)
+            setup.launch(defaults: defaults)
+            for bin in bins {
+                #expect(try setup.files.destinationOfSymbolicLink(atPath: bin.path + "/mackit") == setup.bundle.path + "/Contents/Resources/mackit")
+            }
         }
     }
 
