@@ -1,0 +1,110 @@
+[
+  {
+    "id": "redact-0",
+    "command": "worker --token demo-value --port 8080",
+    "expected": "worker --token *** --port 8080",
+    "why": "Mask the credential value and preserve adjacent arguments."
+  },
+  {
+    "id": "redact-1",
+    "command": "worker --access-token=demo-value --port 8080",
+    "expected": "worker --access-token=*** --port 8080",
+    "why": "Mask the credential value and preserve adjacent arguments."
+  },
+  {
+    "id": "redact-2",
+    "command": "worker --refresh_token demo-value --port 8080",
+    "expected": "worker --refresh_token *** --port 8080",
+    "why": "Mask the credential value and preserve adjacent arguments."
+  },
+  {
+    "id": "redact-3",
+    "command": "worker --password=demo-value --port 8080",
+    "expected": "worker --password=*** --port 8080",
+    "why": "Mask the credential value and preserve adjacent arguments."
+  },
+  {
+    "id": "redact-4",
+    "command": "worker --db-passwd demo-value --port 8080",
+    "expected": "worker --db-passwd *** --port 8080",
+    "why": "Mask the credential value and preserve adjacent arguments."
+  },
+  {
+    "id": "redact-5",
+    "command": "worker --client_secret=demo-value --port 8080",
+    "expected": "worker --client_secret=*** --port 8080",
+    "why": "Mask the credential value and preserve adjacent arguments."
+  },
+  {
+    "id": "redact-6",
+    "command": "worker --api-key demo-value --port 8080",
+    "expected": "worker --api-key *** --port 8080",
+    "why": "Mask the credential value and preserve adjacent arguments."
+  },
+  {
+    "id": "redact-7",
+    "command": "worker --api_key=demo-value --port 8080",
+    "expected": "worker --api_key=*** --port 8080",
+    "why": "Mask the credential value and preserve adjacent arguments."
+  },
+  {
+    "id": "redact-8",
+    "command": "worker --apiKey demo-value --port 8080",
+    "expected": "worker --apiKey *** --port 8080",
+    "why": "Mask the credential value and preserve adjacent arguments."
+  },
+  {
+    "id": "redact-9",
+    "command": "worker --AUTH_TOKEN=demo-value --port 8080",
+    "expected": "worker --AUTH_TOKEN=*** --port 8080",
+    "why": "Mask the credential value and preserve adjacent arguments."
+  },
+  {
+    "id": "redact-url-0",
+    "command": "fetch https://reader:demo@code.example/repo",
+    "expected": "fetch https://***@code.example/repo",
+    "why": "Hide URL user information while retaining the destination."
+  },
+  {
+    "id": "redact-url-1",
+    "command": "fetch postgres://reader@db.example:5432/shop",
+    "expected": "fetch postgres://***@db.example:5432/shop",
+    "why": "Hide URL user information while retaining the destination."
+  },
+  {
+    "id": "redact-url-2",
+    "command": "fetch ssh://git:sample@host.example/repo",
+    "expected": "fetch ssh://***@host.example/repo",
+    "why": "Hide URL user information while retaining the destination."
+  },
+  {
+    "id": "redact-both",
+    "command": "serve --token sample --password=demo",
+    "expected": "serve --token *** --password=***",
+    "why": "Redact both secrets independently."
+  },
+  {
+    "id": "redact-plain-0",
+    "command": "node --port 3000",
+    "expected": "node --port 3000",
+    "why": "This command contains no credential value."
+  },
+  {
+    "id": "redact-plain-1",
+    "command": "fetch https://host.example/public",
+    "expected": "fetch https://host.example/public",
+    "why": "This command contains no credential value."
+  },
+  {
+    "id": "redact-plain-2",
+    "command": "node /Users/me/shop-api/index.js",
+    "expected": "node /Users/me/shop-api/index.js",
+    "why": "This command contains no credential value."
+  },
+  {
+    "id": "redact-plain-3",
+    "command": "worker --key public --api v2",
+    "expected": "worker --key public --api v2",
+    "why": "This command contains no credential value."
+  }
+]

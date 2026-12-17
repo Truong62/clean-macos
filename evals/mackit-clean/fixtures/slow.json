@@ -1,0 +1,23 @@
+{
+  "memory": {
+    "used": "14 GB",
+    "total": "16 GB",
+    "pressure": "high",
+    "swap": "2 GB"
+  },
+  "items": [
+    {
+      "pid": 301,
+      "name": "babel",
+      "command": "babel src --watch",
+      "cpuPercent": 96,
+      "memory": "3 GB",
+      "runningFor": "4 hours",
+      "concerns": [
+        "High CPU and memory use."
+      ],
+      "canStop": true,
+      "folder": "/Users/me/shop-api"
+    }
+  ]
+}

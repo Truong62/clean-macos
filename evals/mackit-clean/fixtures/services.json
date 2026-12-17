@@ -1,0 +1,49 @@
+{
+  "memory": {
+    "used": "14 GB",
+    "total": "16 GB",
+    "pressure": "high",
+    "swap": "2 GB"
+  },
+  "items": [
+    {
+      "pid": 501,
+      "name": "cloudflared",
+      "command": "cloudflared tunnel run --token ***",
+      "cpuPercent": 1,
+      "memory": "80 MB",
+      "runningFor": "48 hours",
+      "concerns": [
+        "Tunnel may expose a local service."
+      ],
+      "canStop": true,
+      "folder": "/Users/me/shop-api"
+    },
+    {
+      "pid": 502,
+      "name": "db-proxy",
+      "command": "db-proxy --port 5444",
+      "cpuPercent": 1,
+      "memory": "64 MB",
+      "runningFor": "54 hours",
+      "concerns": [
+        "Long-running database proxy."
+      ],
+      "canStop": true,
+      "folder": "/Users/me/shop-api"
+    },
+    {
+      "pid": 503,
+      "name": "assistant",
+      "command": "assistant session",
+      "cpuPercent": 2,
+      "memory": "2 GB",
+      "runningFor": "36 hours",
+      "concerns": [
+        "Another long-running agent session."
+      ],
+      "canStop": true,
+      "folder": "/Users/me/catalog"
+    }
+  ]
+}

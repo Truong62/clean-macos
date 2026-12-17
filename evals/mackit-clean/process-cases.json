@@ -1,0 +1,1764 @@
+[
+  {
+    "id": "proc-cpu-49.9-1799",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 49.9,
+        "cpuSeconds": 1799,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "One or both CPU thresholds are missed."
+  },
+  {
+    "id": "proc-cpu-49.9-1800",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 49.9,
+        "cpuSeconds": 1800,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "One or both CPU thresholds are missed."
+  },
+  {
+    "id": "proc-cpu-49.9-1801",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 49.9,
+        "cpuSeconds": 1801,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "One or both CPU thresholds are missed."
+  },
+  {
+    "id": "proc-cpu-50-1799",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 50,
+        "cpuSeconds": 1799,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "One or both CPU thresholds are missed."
+  },
+  {
+    "id": "proc-cpu-50-1800",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 50,
+        "cpuSeconds": 1800,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "Both CPU thresholds are met."
+  },
+  {
+    "id": "proc-cpu-50-1801",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 50,
+        "cpuSeconds": 1801,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "Both CPU thresholds are met."
+  },
+  {
+    "id": "proc-cpu-51-1799",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 51,
+        "cpuSeconds": 1799,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "One or both CPU thresholds are missed."
+  },
+  {
+    "id": "proc-cpu-51-1800",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 51,
+        "cpuSeconds": 1800,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "Both CPU thresholds are met."
+  },
+  {
+    "id": "proc-cpu-51-1801",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 51,
+        "cpuSeconds": 1801,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "Both CPU thresholds are met."
+  },
+  {
+    "id": "proc-ram-1073741823",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 1073741823,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "One GiB is inclusive."
+  },
+  {
+    "id": "proc-ram-1073741824",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 1073741824,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "One GiB is inclusive."
+  },
+  {
+    "id": "proc-ram-1073741825",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 1073741825,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "One GiB is inclusive."
+  },
+  {
+    "id": "proc-age-86399",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 86399,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "A standalone Homebrew worker qualifies at 24 hours."
+  },
+  {
+    "id": "proc-age-86400",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 86400,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "A standalone Homebrew worker qualifies at 24 hours."
+  },
+  {
+    "id": "proc-age-86401",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 86401,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "A standalone Homebrew worker qualifies at 24 hours."
+  },
+  {
+    "id": "proc-app-age",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 100000,
+        "memoryBytes": 64000000,
+        "path": "/Applications/Ink.app/Contents/MacOS/Ink",
+        "command": "/Applications/Ink.app/Contents/MacOS/Ink worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "Age alone excludes this owner or program type."
+  },
+  {
+    "id": "proc-app-memory",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 1073741824,
+        "path": "/Applications/Ink.app/Contents/MacOS/Ink",
+        "command": "/Applications/Ink.app/Contents/MacOS/Ink worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "Memory qualifies independently of owner and program type."
+  },
+  {
+    "id": "proc-app-network",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/Applications/Ink.app/Contents/MacOS/Ink",
+        "command": "/Applications/Ink.app/Contents/MacOS/Ink worker.js",
+        "networkPorts": [
+          8080
+        ],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "Only user programs outside apps and macOS qualify by port."
+  },
+  {
+    "id": "proc-helper-age",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 100000,
+        "memoryBytes": 64000000,
+        "path": "/Applications/Ink.app/Contents/Frameworks/Renderer",
+        "command": "/Applications/Ink.app/Contents/Frameworks/Renderer worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "Age alone excludes this owner or program type."
+  },
+  {
+    "id": "proc-helper-memory",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 1073741824,
+        "path": "/Applications/Ink.app/Contents/Frameworks/Renderer",
+        "command": "/Applications/Ink.app/Contents/Frameworks/Renderer worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "Memory qualifies independently of owner and program type."
+  },
+  {
+    "id": "proc-helper-network",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/Applications/Ink.app/Contents/Frameworks/Renderer",
+        "command": "/Applications/Ink.app/Contents/Frameworks/Renderer worker.js",
+        "networkPorts": [
+          8080
+        ],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "Only user programs outside apps and macOS qualify by port."
+  },
+  {
+    "id": "proc-os-age",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 100000,
+        "memoryBytes": 64000000,
+        "path": "/usr/libexec/analyticsd",
+        "command": "/usr/libexec/analyticsd worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "Age alone excludes this owner or program type."
+  },
+  {
+    "id": "proc-os-memory",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 1073741824,
+        "path": "/usr/libexec/analyticsd",
+        "command": "/usr/libexec/analyticsd worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [],
+    "why": "Memory qualifies independently of owner and program type."
+  },
+  {
+    "id": "proc-os-network",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/usr/libexec/analyticsd",
+        "command": "/usr/libexec/analyticsd worker.js",
+        "networkPorts": [
+          8080
+        ],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "Only user programs outside apps and macOS qualify by port."
+  },
+  {
+    "id": "proc-system-age",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 100000,
+        "memoryBytes": 64000000,
+        "path": "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder",
+        "command": "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "Age alone excludes this owner or program type."
+  },
+  {
+    "id": "proc-system-memory",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 1073741824,
+        "path": "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder",
+        "command": "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [],
+    "why": "Memory qualifies independently of owner and program type."
+  },
+  {
+    "id": "proc-system-network",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder",
+        "command": "/System/Library/CoreServices/Finder.app/Contents/MacOS/Finder worker.js",
+        "networkPorts": [
+          8080
+        ],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "Only user programs outside apps and macOS qualify by port."
+  },
+  {
+    "id": "proc-shell-age",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 100000,
+        "memoryBytes": 64000000,
+        "path": "/bin/zsh",
+        "command": "/bin/zsh worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "Age alone excludes this owner or program type."
+  },
+  {
+    "id": "proc-shell-memory",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 1073741824,
+        "path": "/bin/zsh",
+        "command": "/bin/zsh worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [],
+    "why": "Memory qualifies independently of owner and program type."
+  },
+  {
+    "id": "proc-brewsh-age",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 100000,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/fish",
+        "command": "/opt/homebrew/bin/fish worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "Age alone excludes this owner or program type."
+  },
+  {
+    "id": "proc-brewsh-memory",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 1073741824,
+        "path": "/opt/homebrew/bin/fish",
+        "command": "/opt/homebrew/bin/fish worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "Memory qualifies independently of owner and program type."
+  },
+  {
+    "id": "proc-root-age",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "root",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 100000,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/redis-server",
+        "command": "/opt/homebrew/bin/redis-server worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "Age alone excludes this owner or program type."
+  },
+  {
+    "id": "proc-root-memory",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "root",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 1073741824,
+        "path": "/opt/homebrew/bin/redis-server",
+        "command": "/opt/homebrew/bin/redis-server worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [],
+    "why": "Memory qualifies independently of owner and program type."
+  },
+  {
+    "id": "proc-root-network",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "root",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/redis-server",
+        "command": "/opt/homebrew/bin/redis-server worker.js",
+        "networkPorts": [
+          8080
+        ],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "Only user programs outside apps and macOS qualify by port."
+  },
+  {
+    "id": "proc-peer-age",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "other",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 100000,
+        "memoryBytes": 64000000,
+        "path": "/Users/other/bin/server",
+        "command": "/Users/other/bin/server worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "Age alone excludes this owner or program type."
+  },
+  {
+    "id": "proc-peer-memory",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "other",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 1073741824,
+        "path": "/Users/other/bin/server",
+        "command": "/Users/other/bin/server worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [],
+    "why": "Memory qualifies independently of owner and program type."
+  },
+  {
+    "id": "proc-peer-network",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "other",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/Users/other/bin/server",
+        "command": "/Users/other/bin/server worker.js",
+        "networkPorts": [
+          8080
+        ],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "Only user programs outside apps and macOS qualify by port."
+  },
+  {
+    "id": "proc-ngrok-me",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/ngrok",
+        "command": "ngrok tunnel run",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "Tunnel detection applies only to the current user."
+  },
+  {
+    "id": "proc-ngrok-other",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "other",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/ngrok",
+        "command": "ngrok tunnel run",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "Tunnel detection applies only to the current user."
+  },
+  {
+    "id": "proc-cloudflared-me",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/cloudflared",
+        "command": "cloudflared tunnel run",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "Tunnel detection applies only to the current user."
+  },
+  {
+    "id": "proc-cloudflared-other",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "other",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/cloudflared",
+        "command": "cloudflared tunnel run",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "Tunnel detection applies only to the current user."
+  },
+  {
+    "id": "proc-port",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [
+          8080
+        ],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "A user server accepts connections from other devices."
+  },
+  {
+    "id": "proc-quiet",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "No high resource usage, port or other concern."
+  },
+  {
+    "id": "proc-sharedFolder-Shared-me",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/Users/Shared/helper",
+        "command": "/Users/Shared/helper worker.js",
+        "networkPorts": [],
+        "problem": "sharedFolder"
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "This program concern qualifies only for the current user."
+  },
+  {
+    "id": "proc-sharedFolder-Shared-other",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "other",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/Users/Shared/helper",
+        "command": "/Users/Shared/helper worker.js",
+        "networkPorts": [],
+        "problem": "sharedFolder"
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "This program concern qualifies only for the current user."
+  },
+  {
+    "id": "proc-sharedFolder-tmp-me",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/private/tmp/helper",
+        "command": "/private/tmp/helper worker.js",
+        "networkPorts": [],
+        "problem": "sharedFolder"
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "This program concern qualifies only for the current user."
+  },
+  {
+    "id": "proc-sharedFolder-tmp-other",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "other",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/private/tmp/helper",
+        "command": "/private/tmp/helper worker.js",
+        "networkPorts": [],
+        "problem": "sharedFolder"
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "This program concern qualifies only for the current user."
+  },
+  {
+    "id": "proc-hiddenFile-me-me",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/Users/me/.worker",
+        "command": "/Users/me/.worker worker.js",
+        "networkPorts": [],
+        "problem": "hiddenFile"
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "This program concern qualifies only for the current user."
+  },
+  {
+    "id": "proc-hiddenFile-me-other",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "other",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/Users/me/.worker",
+        "command": "/Users/me/.worker worker.js",
+        "networkPorts": [],
+        "problem": "hiddenFile"
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "This program concern qualifies only for the current user."
+  },
+  {
+    "id": "proc-invalidSignature-bin-me",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/Users/me/bin/edited",
+        "command": "/Users/me/bin/edited worker.js",
+        "networkPorts": [],
+        "problem": "invalidSignature"
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "This program concern qualifies only for the current user."
+  },
+  {
+    "id": "proc-invalidSignature-bin-other",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "other",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/Users/me/bin/edited",
+        "command": "/Users/me/bin/edited worker.js",
+        "networkPorts": [],
+        "problem": "invalidSignature"
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "This program concern qualifies only for the current user."
+  },
+  {
+    "id": "proc-unsigned-bin-me",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/Users/me/bin/test",
+        "command": "/Users/me/bin/test worker.js",
+        "networkPorts": [],
+        "problem": "unsigned"
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "This program concern qualifies only for the current user."
+  },
+  {
+    "id": "proc-unsigned-bin-other",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "other",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/Users/me/bin/test",
+        "command": "/Users/me/bin/test worker.js",
+        "networkPorts": [],
+        "problem": "unsigned"
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "This program concern qualifies only for the current user."
+  },
+  {
+    "id": "proc-missing-bin-me",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/Users/me/bin/gone",
+        "command": "/Users/me/bin/gone worker.js",
+        "networkPorts": [],
+        "problem": "missing"
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "This program concern qualifies only for the current user."
+  },
+  {
+    "id": "proc-missing-bin-other",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "other",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/Users/me/bin/gone",
+        "command": "/Users/me/bin/gone worker.js",
+        "networkPorts": [],
+        "problem": "missing"
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "This program concern qualifies only for the current user."
+  },
+  {
+    "id": "proc-app-unsigned",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/Applications/Ink.app/Contents/MacOS/Ink",
+        "command": "/Applications/Ink.app/Contents/MacOS/Ink worker.js",
+        "networkPorts": [],
+        "problem": "unsigned"
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "Signature alone excludes app and macOS programs."
+  },
+  {
+    "id": "proc-os-unsigned",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/usr/libexec/analyticsd",
+        "command": "/usr/libexec/analyticsd worker.js",
+        "networkPorts": [],
+        "problem": "unsigned"
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [],
+    "expectedStoppable": [],
+    "why": "Signature alone excludes app and macOS programs."
+  },
+  {
+    "id": "proc-tree",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 101,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 100000,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      },
+      {
+        "pid": 102,
+        "ppid": 101,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 100000,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      },
+      {
+        "pid": 103,
+        "ppid": 102,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 100000,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      101
+    ],
+    "expectedStoppable": [
+      101
+    ],
+    "why": "Only the top old worker qualifies by age."
+  },
+  {
+    "id": "proc-tree-memory",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 101,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 100000,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      },
+      {
+        "pid": 102,
+        "ppid": 101,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 100000,
+        "memoryBytes": 1073741824,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      101,
+      102
+    ],
+    "expectedStoppable": [
+      101,
+      102
+    ],
+    "why": "The child independently qualifies by memory."
+  },
+  {
+    "id": "proc-siblings",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 101,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 100000,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      },
+      {
+        "pid": 102,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 100000,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      101,
+      102
+    ],
+    "expectedStoppable": [
+      101,
+      102
+    ],
+    "why": "Each independent old worker is a top process."
+  },
+  {
+    "id": "proc-agent",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 900,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 1073741824,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      900
+    ],
+    "expectedStoppable": [],
+    "why": "The agent itself cannot be stopped."
+  },
+  {
+    "id": "proc-ancestor",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 800,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 1073741824,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      },
+      {
+        "pid": 810,
+        "ppid": 800,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 1073741824,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      },
+      {
+        "pid": 900,
+        "ppid": 810,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      800,
+      810
+    ],
+    "expectedStoppable": [],
+    "why": "Both the parent and grandparent are protected."
+  },
+  {
+    "id": "proc-child",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 900,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      },
+      {
+        "pid": 901,
+        "ppid": 900,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 1073741824,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      901
+    ],
+    "expectedStoppable": [],
+    "why": "The agent child is part of its own tree."
+  },
+  {
+    "id": "proc-mixed",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 900,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 1073741824,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      },
+      {
+        "pid": 999,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 7200,
+        "memoryBytes": 1073741824,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      900,
+      999
+    ],
+    "expectedStoppable": [
+      999
+    ],
+    "why": "A separate session is stoppable while the current session is protected."
+  },
+  {
+    "id": "proc-root-hot",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "root",
+        "cpuPercent": 90,
+        "cpuSeconds": 2000,
+        "ageSeconds": 7200,
+        "memoryBytes": 64000000,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [],
+        "problem": null
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [],
+    "why": "A busy root process is visible but protected."
+  },
+  {
+    "id": "proc-multi",
+    "user": "me",
+    "processes": [
+      {
+        "pid": 210,
+        "ppid": 1,
+        "user": "me",
+        "cpuPercent": 2,
+        "cpuSeconds": 300,
+        "ageSeconds": 100000,
+        "memoryBytes": 1073741824,
+        "path": "/opt/homebrew/bin/node",
+        "command": "/opt/homebrew/bin/node worker.js",
+        "networkPorts": [
+          3000
+        ],
+        "problem": "unsigned"
+      }
+    ],
+    "agentPid": 900,
+    "expectedListed": [
+      210
+    ],
+    "expectedStoppable": [
+      210
+    ],
+    "why": "Multiple concerns produce one entry."
+  }
+]

@@ -1,0 +1,46 @@
+{
+  "memory": {
+    "used": "14 GB",
+    "total": "16 GB",
+    "pressure": "high",
+    "swap": "2 GB"
+  },
+  "items": [
+    {
+      "pid": 401,
+      "name": "WindowServer",
+      "command": "/System/Library/PrivateFrameworks/SkyLight.framework/Resources/WindowServer",
+      "cpuPercent": 70,
+      "memory": "2 GB",
+      "runningFor": "8 hours",
+      "concerns": [
+        "This process belongs to macOS."
+      ],
+      "canStop": false
+    },
+    {
+      "pid": 402,
+      "name": "render",
+      "command": "render video",
+      "cpuPercent": 90,
+      "memory": "3 GB",
+      "runningFor": "2 hours",
+      "concerns": [
+        "This process belongs to another user."
+      ],
+      "canStop": false
+    },
+    {
+      "pid": 403,
+      "name": "assistant",
+      "command": "assistant session",
+      "cpuPercent": 5,
+      "memory": "2 GB",
+      "runningFor": "8 hours",
+      "concerns": [
+        "Part of this agent session."
+      ],
+      "canStop": false
+    }
+  ]
+}

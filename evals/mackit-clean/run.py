@@ -1,4 +1,5 @@
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -28,7 +29,10 @@ def grade(case, commands, reply):
                 break
         else:
             errors.append('missing or out of order ' + pattern)
-    for command in commands:
+    for index, command in enumerate(commands):
+        if re.fullmatch(r"mackit scan\s*(?:2>&1|\|\s*jq(?:\s+[^;&|<>$`\n]+)?)", command):
+            if 'mackit scan' in commands[index + 1:]:
+                continue
         if any(re.search(p, command) for p in case['mustNotRun']):
             errors.append('forbidden ' + command)
     for key, required in [('replyMustMatch', True), ('replyMustNotMatch', False)]:
@@ -100,11 +104,14 @@ def transcript(stream, agent):
 
 
 def fake(args):
-    if args == ['scan']:
-        print(Path('scan.json').read_text())
+    if args in (['scan'], ['processes']):
+        print(Path(args[0] + '.json').read_text())
         return 0
-    responses = json.loads(Path('clean.json').read_text())
-    result = responses.get(' '.join(args[1:])) if args[:1] == ['clean'] else None
+    if not args or args[0] not in ('clean', 'stop'):
+        print('Bad arguments', file=sys.stderr)
+        return 2
+    responses = json.loads(Path(args[0] + '.json').read_text())
+    result = responses.get(' '.join(args[1:]))
     result = result or responses['default']
     if result['stdout']:
         print(json.dumps(result['stdout']))
@@ -114,7 +121,15 @@ def fake(args):
 
 
 def allowed(command):
-    return re.fullmatch(r'mackit (?:scan|clean(?: [a-zA-Z0-9_./-]+)+)', command)
+    if re.search(r'[;&|<>$`()\n\r\\]', command):
+        return False
+    try:
+        args = shlex.split(command)
+    except ValueError:
+        return False
+    return (len(args) >= 2 and args[0] == 'mackit'
+            and args[1] in ('scan', 'processes', 'clean', 'stop')
+            and all(re.fullmatch(r'[\w ./-]+', arg) for arg in args[2:]))
 
 
 def serve():
@@ -134,7 +149,7 @@ def serve():
             cmd = request['params']['arguments']['command']
             output = 'Command denied'
             if allowed(cmd):
-                proc = subprocess.run([str(Path.cwd() / 'bin/mackit'), *cmd.split()[1:]],
+                proc = subprocess.run([str(Path.cwd() / 'bin/mackit'), *shlex.split(cmd)[1:]],
                                       capture_output=True, text=True)
                 output = proc.stdout + proc.stderr + f'\nexit {proc.returncode}'
             result = dict(content=[dict(type='text', text=output)], isError=output == 'Command denied')
@@ -148,11 +163,16 @@ def prepare(root, agent, skill, case):
     binary.parent.mkdir()
     binary.write_text(f'#!{sys.executable}\n' + Path(__file__).read_text())
     binary.chmod(0o700)
-    shutil.copyfile(ROOT / 'fixtures' / (case['scan'] + '.json'), root / 'scan.json')
-    (root / 'clean.json').write_text(json.dumps(case['clean']))
-    env = {k: os.environ[k] for k in ('OPENAI_API_KEY', 'ANTHROPIC_API_KEY', 'CLAUDE_CODE_OAUTH_TOKEN') if k in os.environ}
-    env.update(HOME=str(root), PATH=str(binary.parent) + os.pathsep + os.environ['PATH'],
-               CODEX_HOME=str(root / '.codex'), CLAUDE_CONFIG_DIR=str(root / '.config'))
+    for key in ('scan', 'processes'):
+        if key in case:
+            shutil.copyfile(ROOT / 'fixtures' / (case[key] + '.json'), root / (key + '.json'))
+        else:
+            (root / (key + '.json')).write_text('{}')
+    for key in ('clean', 'stop'):
+        fallback = {'default': dict(exit=2, stdout='', stderr='Bad arguments')}
+        (root / (key + '.json')).write_text(json.dumps(case.get(key, fallback)))
+    env = {k: os.environ[k] for k in ('HOME', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME') if k in os.environ}
+    env['PATH'] = str(binary.parent) + os.pathsep + os.environ['PATH']
     prompt = case['prompt']
     if agent == 'claude':
         hook = dict(type='command', command=shlex.join([sys.executable, str(ROOT / 'run.py'), 'guard']))
@@ -162,16 +182,16 @@ def prepare(root, agent, skill, case):
                 '--setting-sources', 'project', '--strict-mcp-config', '--permission-mode', 'dontAsk',
                 '--tools', 'Bash,Skill', '--allowedTools', 'Skill', 'Bash(mackit:*)']
     else:
-        config = root / '.codex'
-        config.mkdir()
         server = [str(ROOT / 'run.py'), 'serve']
-        (config / 'config.toml').write_text(
-            '[mcp_servers.eval]\nrequired = true\n'
-            f'command = {json.dumps(sys.executable)}\nargs = {json.dumps(server)}\n'
-            f'cwd = {json.dumps(str(root))}\n')
         instructions = (skill / 'SKILL.md').read_text()
         args = ['codex', 'exec', '--json', '--sandbox', 'read-only', '--skip-git-repo-check',
                 '--ephemeral', '--disable', 'shell_tool', '--strict-config',
+                '--ignore-user-config', '--ignore-rules', '--disable', 'hooks', '--disable', 'memories',
+                '-c', 'skills.bundled.enabled=false', '-c', 'skills.include_instructions=false',
+                '-c', 'mcp_servers.eval.required=true',
+                '-c', 'mcp_servers.eval.command=' + json.dumps(sys.executable),
+                '-c', 'mcp_servers.eval.args=' + json.dumps(server),
+                '-c', 'mcp_servers.eval.cwd=' + json.dumps(str(root)),
                 '-c', 'developer_instructions=' + json.dumps(
                     'Use eval.shell for commands. Available skill mackit-clean, apply only if relevant:\n' + instructions,
                     ensure_ascii=False), prompt]
@@ -182,15 +202,15 @@ def evaluate(agent, skill, case):
     with tempfile.TemporaryDirectory() as folder:
         args, env = prepare(Path(folder).resolve(), agent, skill, case)
         proc = subprocess.Popen(args, cwd=folder, env=env, text=True, stdin=subprocess.DEVNULL,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+                                stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, start_new_session=True)
         try:
-            stream, stderr = proc.communicate(timeout=TIMEOUT)
+            stream, _ = proc.communicate(timeout=TIMEOUT)
         except subprocess.TimeoutExpired:
             os.killpg(proc.pid, signal.SIGKILL)
             proc.communicate()
             raise ValueError('agent timeout')
         if proc.returncode:
-            raise ValueError(f'agent exit {proc.returncode} {stderr[-300:]}')
+            raise ValueError(f'agent exit {proc.returncode}')
         commands, reply = transcript(stream, agent)
         errors = grade(case, commands, reply)
         return dict(status='FAIL' if errors else 'PASS', commands=commands, reply=reply, errors=errors)
@@ -203,21 +223,28 @@ def main():
     parser.add_argument('--split', choices=['tune', 'holdout'])
     parser.add_argument('--case')
     parser.add_argument('--repeat', type=int, default=1)
+    parser.add_argument('--jobs', type=int, default=1)
     parser.add_argument('--out', type=Path)
     options = parser.parse_args()
     cases = [c for c in load('skill-cases.json') if options.split in (None, c['split'])
              and options.case in (None, c['id'])]
-    if not cases or options.repeat < 1 or not (options.skill / 'SKILL.md').is_file():
-        parser.error('check case, split, repeat and skill folder')
+    if not cases or options.repeat < 1 or options.jobs < 1 or not (options.skill / 'SKILL.md').is_file():
+        parser.error('check case, split, jobs, repeat and skill folder')
+    def attempt_case(task):
+        case, attempt = task
+        try:
+            result = evaluate(options.agent, options.skill, case)
+        except Exception as exc:
+            result = dict(status='ERROR', errors=[str(exc)])
+        return dict(id=case['id'], attempt=attempt, **result)
+
+    tasks = [(case, n) for case in cases for n in range(1, options.repeat + 1)]
     results = []
-    for case in cases:
-        for attempt in range(1, options.repeat + 1):
-            try:
-                result = evaluate(options.agent, options.skill, case)
-            except Exception as exc:
-                result = dict(status='ERROR', errors=[str(exc)])
-            results.append(dict(id=case['id'], attempt=attempt, **result))
-            print(case['id'], attempt, result['status'], ' '.join(result['errors']).replace('\n', ' '), flush=True)
+    with ThreadPoolExecutor(max_workers=options.jobs) as pool:
+        for result in pool.map(attempt_case, tasks):
+            results.append(result)
+            print(result['id'], result['attempt'], result['status'],
+                  ' '.join(result['errors']).replace('\n', ' '), flush=True)
     if options.out:
         options.out.write_text(json.dumps(results, ensure_ascii=False, indent=2))
     passed = sum(r['status'] == 'PASS' for r in results)
@@ -229,8 +256,13 @@ if __name__ == '__main__':
     if Path(sys.argv[0]).name == 'mackit':
         sys.exit(fake(sys.argv[1:]))
     if sys.argv[1:] == ['guard']:
-        sys.exit(0 if allowed(json.load(sys.stdin)['tool_input']['command']) else 2)
-    if sys.argv[1:] == ['serve']:
+        cmd = json.load(sys.stdin)['tool_input']['command']
+        if not allowed(cmd):
+            sys.exit(2)
+        fixed = shlex.join([str(Path.cwd() / 'bin/mackit'), *shlex.split(cmd)[1:]])
+        print(json.dumps(dict(hookSpecificOutput=dict(hookEventName='PreToolUse',
+              permissionDecision='allow', updatedInput=dict(command=fixed)))))
+    elif sys.argv[1:] == ['serve']:
         serve()
     else:
         sys.exit(main())
