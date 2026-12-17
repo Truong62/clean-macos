@@ -82,10 +82,12 @@ struct AIAssistantView: View {
                             Text(detail).font(.caption)
                         }
                     }
+                }
+                if enabled {
                     AssistantAction(title: "Turn Off", detail: "Your AI apps can no longer use MacKit. Nothing else changes.") {
                         AIAssistantSetup().update(false)
                     }
-                } else {
+                } else if !apps.isEmpty {
                     Text("Found on this Mac: \(apps.joined(separator: ", "))").bold()
                     AssistantAction(title: "Turn On", detail: "Adds MacKit to your AI apps. You can turn it off here at any time.") {
                         Task { await model.withFullDiskAccess { AIAssistantSetup().update(true) } }

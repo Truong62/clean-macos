@@ -11,6 +11,14 @@ struct AIAssistantSetup {
     var files = FileManager.default
     var shared = ["/usr/local/bin", "/opt/homebrew/bin"].map { URL(fileURLWithPath: $0) }
 
+    var applications = URL(fileURLWithPath: "/Applications")
+
+    private func preferred(_ path: String) -> Bool {
+        let roots = [applications.path, home.appendingPathComponent("Applications").path]
+        return !roots.contains { bundle.path.hasPrefix($0 + "/") } && roots.contains { path.hasPrefix($0 + "/") }
+            && owns(path, resource: "mackit") && files.isExecutableFile(atPath: path)
+    }
+
     private var resources: URL { bundle.appendingPathComponent("Contents/Resources") }
     private var wrapper: URL { resources.appendingPathComponent("mackit") }
     private var temporary: Bool { bundle.path.hasPrefix("/Volumes/") || bundle.pathComponents.contains("AppTranslocation") }
@@ -42,7 +50,8 @@ struct AIAssistantSetup {
 
     var ready: Bool {
         func linked(_ bin: URL) -> Bool {
-            (try? files.destinationOfSymbolicLink(atPath: bin.appendingPathComponent("mackit").path)) == wrapper.path
+            guard let path = try? files.destinationOfSymbolicLink(atPath: bin.appendingPathComponent("mackit").path) else { return false }
+            return path == wrapper.path || preferred(path)
         }
         if shared.contains(where: linked) { return true }
         guard linked(home.appendingPathComponent(".local/bin")) else { return false }
@@ -59,6 +68,7 @@ struct AIAssistantSetup {
         let target = bin.appendingPathComponent("mackit")
         let old = try? files.destinationOfSymbolicLink(atPath: target.path)
         if let old {
+            if preferred(old) { return }
             guard owns(old, resource: "mackit") else { throw conflict(target) }
         } else if files.fileExists(atPath: target.path) { throw conflict(target) }
         let quote = CleanerService.shellQuote
@@ -142,7 +152,7 @@ struct AIAssistantSetup {
                     guard check else { throw Problem(message: "MacKit is missing a file. Please reinstall MacKit.") }
                 }
                 if let old = try? files.destinationOfSymbolicLink(atPath: target.path) {
-                    if enabled && old == source.path { continue }
+                    if enabled && (old == source.path || (resource == "mackit" && preferred(old))) { continue }
                     guard owns(old, resource: resource) else {
                         if enabled { throw conflict(target) }
                         continue
