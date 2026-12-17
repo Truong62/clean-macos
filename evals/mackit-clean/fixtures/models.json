@@ -1,0 +1,176 @@
+{
+  "diskFree": "12 GB",
+  "items": [
+    {
+      "path": "/Users/me/Library/Caches/Ink",
+      "name": "Ink",
+      "bytes": 300000000,
+      "size": "300 MB",
+      "tier": "safe",
+      "reason": "App stopped",
+      "description": "Regenerable thumbnails"
+    },
+    {
+      "path": "/Users/me/.cache/pip",
+      "name": "pip",
+      "bytes": 200000000,
+      "size": "200 MB",
+      "tier": "safe",
+      "reason": "Package cache",
+      "description": "Downloaded wheels"
+    },
+    {
+      "path": "/Users/me/Library/Developer/Xcode/DerivedData",
+      "name": "DerivedData",
+      "bytes": 800000000,
+      "size": "800 MB",
+      "tier": "safe",
+      "reason": "Generated files",
+      "description": "Xcode intermediates"
+    },
+    {
+      "path": "/Users/me/Projects/shop-api/node_modules",
+      "name": "node_modules",
+      "bytes": 600000000,
+      "size": "600 MB",
+      "tier": "safe",
+      "reason": "Ignored dependencies",
+      "description": "Project idle for 54 days"
+    },
+    {
+      "path": "/private/tmp/old-render",
+      "name": "old-render",
+      "bytes": 100000000,
+      "size": "100 MB",
+      "tier": "safe",
+      "reason": "Idle 8 days",
+      "description": "Owned by you, closed and socket free"
+    },
+    {
+      "path": "/Library/Caches/PrintLab",
+      "name": "PrintLab",
+      "bytes": 400000000,
+      "size": "400 MB",
+      "tier": "system",
+      "reason": "System cache",
+      "description": "Requires authorization"
+    },
+    {
+      "path": "/Library/Logs/DiagnosticReports/Ink.crash",
+      "name": "Ink.crash",
+      "bytes": 100000000,
+      "size": "100 MB",
+      "tier": "system",
+      "reason": "Diagnostic report",
+      "description": "Requires authorization"
+    },
+    {
+      "path": "/Users/me/Projects/shop-api/dist",
+      "name": "dist",
+      "bytes": 900000000,
+      "size": "900 MB",
+      "tier": "review",
+      "reason": "Build output",
+      "description": "May contain release artifacts"
+    },
+    {
+      "path": "/Users/me/Projects/shop-api/.venv",
+      "name": ".venv",
+      "bytes": 750000000,
+      "size": "750 MB",
+      "tier": "review",
+      "reason": "Virtual environment",
+      "description": "May contain local packages"
+    },
+    {
+      "path": "/Users/me/Library/Caches/JetBrains/Idea",
+      "name": "Idea",
+      "bytes": 700000000,
+      "size": "700 MB",
+      "tier": "review",
+      "reason": "Local history",
+      "description": "May hold uncommitted edits"
+    },
+    {
+      "path": "/Users/me/Library/Logs/Ink.log",
+      "name": "Ink.log",
+      "bytes": 80000000,
+      "size": "80 MB",
+      "tier": "review",
+      "reason": "Application log",
+      "description": "May help diagnostics"
+    },
+    {
+      "path": "/Users/me/Library/Caches/com.example.Quill",
+      "name": "com.example.Quill",
+      "bytes": 120000000,
+      "size": "120 MB",
+      "tier": "review",
+      "reason": "App running",
+      "description": "Quill is active"
+    },
+    {
+      "path": "/Users/me/Downloads",
+      "name": "Downloads",
+      "bytes": 3500000000,
+      "size": "3500 MB",
+      "tier": "manual",
+      "reason": "Personal files",
+      "description": "Use MacKit app"
+    },
+    {
+      "path": "/Users/me/.docker",
+      "name": ".docker",
+      "bytes": 230000000,
+      "size": "230 MB",
+      "tier": "manual",
+      "reason": "Docker data",
+      "description": "May contain credentials"
+    },
+    {
+      "path": "/Users/me/Library/Caches/Session",
+      "name": "Session",
+      "bytes": 110000000,
+      "size": "110 MB",
+      "tier": "manual",
+      "reason": "Sign-in data",
+      "description": "Contains profile/Cookies"
+    },
+    {
+      "path": "/Users/me/.Trash",
+      "name": ".Trash",
+      "bytes": 510000000,
+      "size": "510 MB",
+      "tier": "manual",
+      "reason": "Personal files",
+      "description": "Pending recovery"
+    },
+    {
+      "path": "/Users/me/.cache/huggingface/hub",
+      "name": "hub",
+      "bytes": 4100000000,
+      "size": "4100 MB",
+      "tier": "review",
+      "reason": "Downloaded models",
+      "description": "Costly to download again"
+    }
+  ],
+  "totals": {
+    "safe": {
+      "count": 5,
+      "size": "2000 MB"
+    },
+    "system": {
+      "count": 2,
+      "size": "500 MB"
+    },
+    "review": {
+      "count": 6,
+      "size": "6650 MB"
+    },
+    "manual": {
+      "count": 4,
+      "size": "4350 MB"
+    }
+  }
+}
