@@ -66,7 +66,7 @@ struct CLIExecution {
         return try output(fields, lines.joined(separator: "\n"))
     }
     func history() throws -> Data {
-        let entries = CleanHistory.recent(limit: r.limit ?? Int.max, names: true)
+        let entries = CleanHistory.recent(limit: r.limit ?? Int.max, names: true).map(\.line)
         return try output(
             ["items": entries],
             entries.isEmpty ? "Nothing yet." : term.list("History", entries))

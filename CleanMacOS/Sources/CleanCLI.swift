@@ -247,6 +247,23 @@ enum CleanCLI {
     }
 }
 
+struct CleanActivity: Equatable, Sendable {
+    let time: String
+    let result: String
+    var count = ""
+    var names = ""
+    let failures: Int
+    let failureText: String
+
+    var line: String {
+        [time, result, count].filter { !$0.isEmpty }.joined(separator: ", ") + names + (failures > 0 ? ", \(failures) failed" : "")
+    }
+
+    var detail: String {
+        [time, count, failures > 0 ? "\(failures) \(failureText)" : ""].filter { !$0.isEmpty }.joined(separator: ", ")
+    }
+}
+
 enum CleanHistory {
     static let defaultFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("CleanMacOS/clean-history.jsonl")
@@ -260,11 +277,11 @@ enum CleanHistory {
         } catch {}
     }
 
-    static func wasUsed(file: URL = useFile, recent: [String]) -> Bool {
+    static func wasUsed(file: URL = useFile, recent: [CleanActivity]) -> Bool {
         !recent.isEmpty || FileManager.default.fileExists(atPath: file.path)
     }
 
-    static func recent(from file: URL = defaultFile, limit: Int = 5, names: Bool = false) -> [String] {
+    static func recent(from file: URL = defaultFile, limit: Int = 5, names: Bool = false) -> [CleanActivity] {
         guard let data = try? Data(contentsOf: file) else { return [] }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -272,27 +289,25 @@ enum CleanHistory {
         date.doesRelativeDateFormatting = true
         date.dateStyle = .medium
         date.timeStyle = .short
-        var rows: [String] = []
+        var rows: [CleanActivity] = []
         for line in data.split(separator: 10).reversed() {
-            let when: Date
-            let failures: Int
-            var detail: String
             if let clean = try? decoder.decode(CleanReport.self, from: line), !clean.isDryRun {
                 let count = clean.deleted.count + clean.movedToTrash.count
-                when = clean.date
-                detail = "freed \(clean.freed ?? "0 B"), \(count) \(count == 1 ? "item" : "items")"
-                failures = clean.failed.count
-                if names { detail += "  " + (clean.deleted + clean.movedToTrash + clean.failed).map { $0.name ?? $0.path }.joined(separator: ", ") }
+                let onlyTrash = clean.deleted.isEmpty && !clean.movedToTrash.isEmpty
+                rows.append(.init(
+                    time: date.string(from: clean.date), result: onlyTrash ? "moved to the Trash" : "freed \(clean.freed ?? "0 B")",
+                    count: "\(count) \(count == 1 ? "item" : "items")",
+                    names: names ? "  " + (clean.deleted + clean.movedToTrash + clean.failed).map { $0.name ?? $0.path }.joined(separator: ", ") : "",
+                    failures: clean.failed.count, failureText: "couldn’t be removed"))
             } else if let stop = try? decoder.decode(StopReport.self, from: line), !stop.isDryRun {
                 let count = stop.stopped.count
-                when = stop.date
-                detail = "Stopped \(count) \(count == 1 ? "process" : "processes")"
-                failures = stop.failed.count
-                if names { detail += "  " + (stop.stopped + stop.failed).map(\.name).joined(separator: ", ") }
+                rows.append(.init(
+                    time: date.string(from: stop.date), result: "Stopped \(count) \(count == 1 ? "process" : "processes")",
+                    names: names ? "  " + (stop.stopped + stop.failed).map(\.name).joined(separator: ", ") : "",
+                    failures: stop.failed.count, failureText: "couldn’t be stopped"))
             } else {
                 continue
             }
-            rows.append("\(date.string(from: when)), \(detail)" + (failures > 0 ? ", \(failures) failed" : ""))
             if rows.count == limit { break }
         }
         return rows

@@ -283,8 +283,13 @@ struct AIAssistantTests {
             try CleanHistory.append(CleanCLI.encode(stop, pretty: false), to: file)
             let rows = CleanHistory.recent(from: file)
             #expect(rows.count == 5)
-            #expect(rows.first?.contains("Stopped 0 processes, 1 failed") == true)
-            #expect(rows.last?.contains("freed 3 MB") == true)
+            #expect(rows.first?.line.contains("Stopped 0 processes, 1 failed") == true)
+            #expect(rows.first?.detail.hasSuffix(", 1 couldn’t be stopped") == true)
+            #expect(rows.last?.line.contains("freed 3 MB, 0 items") == true)
+            let trash = CleanReport(date: .now, isDryRun: false, deleted: [], movedToTrash: [.init(path: "/a", size: "1 B", error: nil)],
+                                    failed: [], freed: "0 B", diskFree: nil)
+            try CleanHistory.append(CleanCLI.encode(trash, pretty: false), to: file)
+            #expect(CleanHistory.recent(from: file).first?.line.hasSuffix("moved to the Trash, 1 item") == true)
         }
     }
 

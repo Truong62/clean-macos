@@ -17,8 +17,76 @@ private struct AssistantAction: View {
             } else {
                 Button(title, action: action).buttonStyle(.plain).bold().foregroundStyle(Color.accentColor)
             }
-            Text(detail).font(.caption)
+            Text(detail).font(.subheadline).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
+    }
+}
+
+private struct AssistantPanel<Content: View>: View {
+    var title = ""
+    var detail = ""
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            if !title.isEmpty {
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title).font(.title3.bold())
+                    if !detail.isEmpty { Text(detail).font(.subheadline).foregroundStyle(.secondary) }
+                }
+            }
+            content
+        }
+        .padding(20)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 20))
+    }
+}
+
+private struct AssistantFact: View {
+    let icon: String
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: icon).foregroundStyle(Color.accentColor).frame(width: 18).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).bold()
+                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct AssistantPrompt: View {
+    let icon: String
+    let title: String
+    let detail: String
+    let isCopied: Bool
+    let copy: () -> Void
+
+    var body: some View {
+        Button(action: copy) {
+            VStack(alignment: .leading, spacing: 6) {
+                Image(systemName: icon).font(.title2).foregroundStyle(Color.accentColor).frame(height: 26)
+                Text(title).bold().padding(.top, 4)
+                Text(detail).font(.subheadline).foregroundStyle(.secondary)
+                Spacer(minLength: 10)
+                Label(isCopied ? "Copied" : "Copy", systemImage: isCopied ? "checkmark" : "doc.on.doc")
+                    .bold().foregroundStyle(Color.accentColor)
+            }
+            .multilineTextAlignment(.leading)
+            .padding(16)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            .background(Color.accentColor.opacity(isCopied ? 0.16 : 0.08), in: RoundedRectangle(cornerRadius: 14))
+            .contentShape(RoundedRectangle(cornerRadius: 14))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(isCopied ? "Copied" : "Copy") \(title)")
+        .accessibilityHint(detail)
     }
 }
 
@@ -54,58 +122,116 @@ struct AIAssistantView: View {
     @State private var showSteps: Bool?
     @State private var wasUsed = false
     @State private var apps: [String] = []
-    @State private var recent: [String] = []
+    @State private var recent: [CleanActivity] = []
     @State private var ready = false
     @State private var message = ""
     @State private var copied = ""
     private static let prompt = "What takes up the most space on this Mac?"
     private let examples = [
-        ("Clean up my Mac", "Removes caches and old temporary files, then asks you about the rest."),
-        ("What is slowing my Mac down?", "Lists what uses the most power and memory. Nothing is stopped until you say so."),
-        (AIAssistantView.prompt, "Shows the biggest items that can go. Nothing is removed.")
+        ("internaldrive", "Clean up my Mac", "Removes caches and old temporary files, then asks you about the rest."),
+        ("gauge.with.dots.needle.67percent", "What is slowing my Mac down?", "Lists what uses the most power and memory. Nothing is stopped until you say so."),
+        ("chart.bar.fill", AIAssistantView.prompt, "Shows the biggest items that can go. Nothing is removed.")
     ]
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                Text("AI Assistant").font(.title.bold())
-                Text("Ask your AI app to clean this Mac or find what slows it down. You say it in plain words, MacKit does the work safely.")
-                if let showSteps {
-                    if showSteps || current != nil {
-                        Text(current.map { "Step \($0.rawValue) of 3" } ?? "All set").font(.caption)
-                        ForEach(AIAssistantSetup.Step.allCases, id: \.self) { step in
-                            row(step)
-                        }
-                    } else {
-                        Text("MacKit is on for \(apps.formatted(.list(type: .and))).").bold()
-                    }
-                }
-                if enabled && !problem.isEmpty { Text(problem).bold().textSelection(.enabled) }
-                if finished {
-                    if !commandProblem.isEmpty { Text(commandProblem).bold().textSelection(.enabled) }
-                    Text("Start a new chat in \(apps.formatted(.list(type: .or))) and say:").bold()
-                    ForEach(examples, id: \.0) { prompt, detail in
-                        VStack(alignment: .leading, spacing: 4) {
-                            HStack {
-                                Text(prompt).bold()
-                                Spacer()
-                                Button(copied == prompt ? "Copied" : "Copy") { copy(prompt) }
-                                .buttonStyle(.plain).foregroundStyle(Color.accentColor).bold()
-                                .accessibilityLabel("Copy \(prompt)")
-                            }
-                            Text(detail).font(.caption)
+            VStack(spacing: 16) {
+                header
+                if enabled && !problem.isEmpty { warning(problem) }
+                if finished && !commandProblem.isEmpty { warning(commandProblem) }
+                if showSteps != nil, let current {
+                    AssistantPanel(title: "Step \(current.rawValue) of 3", detail: "The page moves on by itself.") {
+                        VStack(spacing: 8) {
+                            ForEach(AIAssistantSetup.Step.allCases, id: \.self) { row($0) }
                         }
                     }
+                } else if showSteps == true {
+                    AssistantPanel {
+                        AssistantFact(icon: "checkmark.circle.fill", title: "All set", detail: "It works. MacKit got its first request.")
+                    }
                 }
+                if finished { prompts }
+                HStack(alignment: .top, spacing: 16) {
+                    safety
+                    if finished { activity }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                more
+            }
+            .padding(20)
+            .frame(maxWidth: 920)
+        }
+        .frame(maxWidth: .infinity)
+        .background(Color(nsColor: .windowBackgroundColor))
+        .task { await refresh() }
+        .onChange(of: current) { _, step in
+            if step != nil && showSteps == false { showSteps = true }
+        }
+    }
+
+    private var header: some View {
+        AssistantPanel {
+            HStack(spacing: 14) {
+                Image(systemName: "bubble.left.fill").font(.title3).foregroundStyle(.white)
+                    .frame(width: 46, height: 46).background(Color.accentColor, in: Circle())
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("AI Assistant").font(.title2.bold())
+                    Text(finished ? "On for \(apps.formatted(.list(type: .and)))" : "Your AI app cleans this Mac and finds what slows it down.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                    if enabled {
+                        Text("Turn this off to stop your AI apps from using MacKit. Nothing else changes.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 16)
                 if enabled {
-                    AssistantAction(title: "Turn Off", detail: "Your AI apps can no longer use MacKit. Nothing else changes.") {
-                        Task {
-                            await Task.detached { AIAssistantSetup().update(false) }.value
-                            if !copied.isEmpty { copied = "" }
-                        }
-                    }
+                    Toggle("Let AI apps use MacKit", isOn: Binding(get: { enabled }, set: { isOn in
+                        Task.detached { AIAssistantSetup().update(isOn) }
+                        if !isOn { copied = "" }
+                    }))
+                    .toggleStyle(.switch).labelsHidden()
                 }
-                AssistantAction(title: "Save a Copy", detail: "For AI apps that are not listed here.") {
+            }
+        }
+    }
+
+    private var prompts: some View {
+        AssistantPanel(title: "What you can ask", detail: "Click one to copy it, then paste it in a new chat. Your own words work too.") {
+            HStack(alignment: .top, spacing: 12) {
+                ForEach(examples, id: \.1) { icon, prompt, detail in
+                    AssistantPrompt(icon: icon, title: prompt, detail: detail, isCopied: copied == prompt) { copy(prompt) }
+                }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var safety: some View {
+        AssistantPanel(title: "What stays safe") {
+            AssistantFact(icon: "lock.fill", title: "Your things stay", detail: "Sign-ins, personal files and code saved in git are never removed.")
+            AssistantFact(icon: "trash.fill", title: "You decide when it’s unclear", detail: "Those items move to the Trash, and only after you pick them.")
+            AssistantFact(icon: "gearshape.fill", title: "macOS keeps running", detail: "MacKit never stops macOS or other people’s processes.")
+        }
+    }
+
+    private var activity: some View {
+        AssistantPanel(title: "Recent activity") {
+            if recent.isEmpty {
+                Text("Nothing yet. Everything your AI cleans or stops appears here.").font(.subheadline).foregroundStyle(.secondary)
+            }
+            ForEach(recent.prefix(3).indices, id: \.self) { index in
+                AssistantFact(icon: "checkmark.circle.fill", title: recent[index].result.prefix(1).uppercased() + recent[index].result.dropFirst(),
+                              detail: recent[index].detail)
+            }
+        }
+    }
+
+    private var more: some View {
+        AssistantPanel(title: "More ways to use it") {
+            HStack(alignment: .top, spacing: 32) {
+                AssistantAction(title: "Save a Copy", detail: "For AI apps that MacKit doesn’t find by itself.") {
                     Task {
                         do {
                             let copy = try await Task.detached { try AIAssistantSetup().saveCopy() }.value
@@ -114,37 +240,36 @@ struct AIAssistantView: View {
                         } catch { message = "MacKit couldn’t save a copy in Downloads. Check that you can add files there." }
                     }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
                 if finished {
-                    if ready {
-                        Text("You can also type mackit in Terminal.")
-                    } else {
-                        AssistantAction(title: "Allow in Terminal", detail: "macOS asks for your password once. Only needed if you want to type mackit yourself.") {
-                            Task {
-                                do {
-                                    try await Task.detached { try AIAssistantSetup().allowTyping() }.value
-                                    ready = true
-                                    message = ""
-                                } catch { message = error.localizedDescription }
+                    Group {
+                        if ready {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("Type mackit in Terminal").bold()
+                                Text("Opens a menu to clean and check this Mac yourself.").font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        } else {
+                            AssistantAction(title: "Allow in Terminal", detail: "macOS asks for your password once. Only needed if you want to type mackit yourself.") {
+                                Task {
+                                    do {
+                                        try await Task.detached { try AIAssistantSetup().allowTyping() }.value
+                                        ready = true
+                                        message = ""
+                                    } catch { message = error.localizedDescription }
+                                }
                             }
                         }
                     }
-                }
-                if !message.isEmpty { Text(message).bold() }
-                Text("What stays safe").font(.title3.bold())
-                Text("MacKit never removes sign-ins, personal files or code saved in git. If it’s unclear whether something can go, MacKit moves it to the Trash only after you pick it. MacKit never stops macOS or other people’s processes.")
-                if finished {
-                    Text("Recent activity").font(.title3.bold())
-                    if recent.isEmpty { Text("Nothing yet. Everything your AI cleans or stops appears here.") }
-                    ForEach(recent.indices, id: \.self) { Text(recent[$0]) }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .frame(maxWidth: 620, alignment: .leading)
-            .padding(28)
+            if !message.isEmpty { Text(message).bold() }
         }
-        .frame(maxWidth: .infinity)
-        .task { await refresh() }
-        .onChange(of: current) { _, step in
-            if step != nil && showSteps == false { showSteps = true }
+    }
+
+    private func warning(_ text: String) -> some View {
+        AssistantPanel {
+            Label(text, systemImage: "exclamationmark.triangle.fill").bold().textSelection(.enabled)
         }
     }
 
@@ -172,14 +297,14 @@ struct AIAssistantView: View {
                     instructions(step)
                 } else if done {
                     switch step {
-                    case .connect: Text("Works in \(apps.formatted(.list(type: .and))).").font(.caption)
-                    case .access: Text("MacKit can see your whole disk.").font(.caption)
-                    case .ask: Text("It works. MacKit got its first request.").font(.caption)
+                    case .connect: Text("Works in \(apps.formatted(.list(type: .and))).").font(.subheadline).foregroundStyle(.secondary)
+                    case .access: Text("MacKit can see your whole disk.").font(.subheadline).foregroundStyle(.secondary)
+                    case .ask: Text("It works. MacKit got its first request.").font(.subheadline).foregroundStyle(.secondary)
                     }
                 }
             }
         }
-        .padding(.horizontal)
+        .padding(.horizontal, 16)
         .padding(.vertical, active ? 16 : 4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.accentColor.opacity(active ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 12))
