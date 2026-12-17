@@ -1,6 +1,6 @@
 import Foundation
 
-enum CleanTier: String, Encodable, CaseIterable {
+enum CleanTier: String, Codable, CaseIterable {
     case safe, system, review, manual
 }
 

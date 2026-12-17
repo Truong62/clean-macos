@@ -14,40 +14,16 @@ enum CleanCommand: Equatable {
     case clean(CleanSelection, isConfirmed: Bool)
 
     static func parse(_ arguments: [String]) throws -> CleanCommand {
-        guard let name = arguments.first else { throw CleanCLIError.usage }
-        var rest = Array(arguments.dropFirst())
-        if name == "scan", rest.isEmpty { return .scan }
-        if name == "processes", rest.isEmpty { return .processes }
-        if name == "stop" { return try parseStop(rest) }
-        guard name == "clean" else { throw CleanCLIError.usage }
-        var tiers: [CleanSelection] = [], isConfirmed = false, paths: [String] = []
-        while !rest.isEmpty {
-            switch rest.removeFirst() {
-            case "--safe": tiers.append(.safe)
-            case "--system": tiers.append(.system)
-            case "--yes": isConfirmed = true
-            case "--path" where !rest.isEmpty: paths.append(rest.removeFirst())
-            default: throw CleanCLIError.usage
-            }
+        guard let request = try? CLIRequest(arguments) else { throw CleanCLIError.usage }
+        switch request.name {
+        case "scan" where arguments.count == 1: return .scan
+        case "processes" where arguments.count == 1: return .processes
+        case "stop": return .stop(request.args.compactMap { pid_t($0) }, isConfirmed: request.yes)
+        case "clean":
+            let selection: CleanSelection = request["safe"] != nil ? .safe : request["system"] != nil ? .system : .paths(request.args)
+            return .clean(selection, isConfirmed: request.yes)
+        default: throw CleanCLIError.usage
         }
-        if !paths.isEmpty { tiers.append(.paths(paths)) }
-        guard tiers.count == 1 else { throw CleanCLIError.usage }
-        return .clean(tiers[0], isConfirmed: isConfirmed)
-    }
-
-    private static func parseStop(_ arguments: [String]) throws -> CleanCommand {
-        var rest = arguments, isConfirmed = false, pids: [pid_t] = []
-        while !rest.isEmpty {
-            switch rest.removeFirst() {
-            case "--yes": isConfirmed = true
-            case "--pid" where !rest.isEmpty:
-                guard let pid = pid_t(rest.removeFirst()), pid > 1 else { throw CleanCLIError.usage }
-                pids.append(pid)
-            default: throw CleanCLIError.usage
-            }
-        }
-        guard !pids.isEmpty else { throw CleanCLIError.usage }
-        return .stop(pids, isConfirmed: isConfirmed)
     }
 }
 
@@ -87,31 +63,35 @@ struct CleanItem {
     var targets: [Artifact] { members.isEmpty ? [artifact] : members }
 }
 
-struct ScanReport: Encodable {
-    struct Item: Encodable {
+struct ScanReport: Codable {
+    struct Item: Codable {
+        let id, original, type, owner: String
+        let changed: Date?
+        let members: [Part]
         let path, name, size, reason, description: String
         let bytes: Int64
         let tier: CleanTier
         let command: String?
     }
-    struct Total: Encodable {
+    struct Total: Codable {
         let count: Int
         let size: String
     }
 
     let diskFree: String?
+    var date = Date()
     let totals: [String: Total]
     let items: [Item]
 
     init(items: [CleanItem], diskFree: String?) {
+        self.init(rows: items.map(Item.init), diskFree: diskFree)
+    }
+
+    init(rows: [Item], diskFree: String?) {
         self.diskFree = diskFree
-        totals = Dictionary(grouping: items, by: \.verdict.tier.rawValue).mapValues { group in
-            Total(count: group.count, size: formatBytes(group.reduce(0) { $0 + $1.artifact.size }))
-        }
-        self.items = items.map {
-            Item(path: $0.artifact.path, name: $0.artifact.name, size: $0.artifact.sizeHuman, reason: $0.verdict.reason,
-                 description: $0.artifact.description, bytes: $0.artifact.size, tier: $0.verdict.tier,
-                 command: $0.artifact.reclaim.commandString)
+        items = rows
+        totals = Dictionary(grouping: rows, by: \.tier.rawValue).mapValues { group in
+            Total(count: group.count, size: formatBytes(group.reduce(0) { $0 + $1.bytes }))
         }
     }
 }
@@ -150,7 +130,7 @@ struct CleanAgent {
         guard isConfirmed else {
             let entries = { (tiers: [CleanTier]) in
                 items.filter { tiers.contains($0.verdict.tier) }.map {
-                    CleanReport.Entry(path: $0.artifact.path, size: $0.artifact.sizeHuman, error: nil, name: $0.artifact.isGroup ? $0.artifact.name : nil)
+                    CleanReport.Entry(path: $0.artifact.path, size: $0.artifact.sizeHuman, error: nil, name: $0.artifact.name)
                 }
             }
             return CleanReport(date: now, isDryRun: true, deleted: entries([.safe, .system]), movedToTrash: entries([.review]), failed: [],
@@ -165,7 +145,7 @@ struct CleanAgent {
         for _ in system { progress?.advance() }
         let trashed = cleaner.moveToTrash(review, progress: progress).deleted
         let deleted = removals.flatMap(\.deleted)
-        let entry = { (result: DeleteResult) in CleanReport.Entry(path: result.path, size: formatBytes(result.size), error: result.error) }
+        let entry = { (result: DeleteResult) in CleanReport.Entry(path: result.path, size: formatBytes(result.size), error: result.error, name: result.name) }
         return CleanReport(date: now, isDryRun: false, deleted: deleted.filter(\.success).map(entry),
                            movedToTrash: trashed.filter(\.success).map(entry),
                            failed: (deleted + trashed).filter { !$0.success }.map(entry),
@@ -177,22 +157,19 @@ enum CleanCLI {
     static let flag = "--cli"
 
     static func run(_ arguments: [String]) -> Never {
-        if arguments.isEmpty || arguments == ["--help"] {
-            print(CommandOutput.help)
-            exit(0)
-        }
-        let readable = CommandOutput.readable(terminal: isatty(STDOUT_FILENO) == 1, term: ProcessInfo.processInfo.environment["TERM"],
-                                              json: arguments.contains("--json"))
+        let readable = isatty(1) == 1 && !arguments.contains("--json")
         let progress = CLIProgress()
         Task.detached {
             do {
-                let output = try await perform(CleanCommand.parse(arguments.filter { $0 != "--json" }), progress: progress, readable: readable)
+                let input = arguments.filter { $0 != "--json" }
+                let request = try CLIRequest(input)
+                let output = try await execute(request, progress: progress, readable: readable)
                 progress.finish()
                 FileHandle.standardOutput.write(output + Data("\n".utf8))
                 exit(0)
             } catch {
                 progress.finish()
-                FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
+                FileHandle.standardError.write(Data((error.localizedDescription.components(separatedBy:"\n").map(CLITerminal.safe).joined(separator:"\n")+"\n").utf8))
                 exit(2)
             }
         }
@@ -200,40 +177,25 @@ enum CleanCLI {
     }
 
     static func perform(_ command: CleanCommand, progress: CLIProgress, readable: Bool, sandboxed: Bool = CLIEnvironment.sandboxed) async throws -> Data {
-        func output<T: Encodable>(_ report: T, _ text: (T) -> String) throws -> Data {
-            if readable { return Data(text(report).utf8) }
-            return try encode(report, pretty: true)
-        }
         guard !sandboxed else { throw CleanCLIError.sandbox }
+        var args: [String]
         switch command {
-        case .scan, .clean:
-            if !AppViewModel.probeFullDiskAccess() {
-                CLIEnvironment.retryWithAppPermission()
-                throw CleanCLIError.noDiskAccess
+        case .scan: args = ["scan"]
+        case .processes: args = ["processes"]
+        case .stop(let pids, let yes): args = ["stop"] + pids.map(String.init) + (yes ? ["--yes"] : [])
+        case .clean(let selection, let yes):
+            args = ["clean"]
+            switch selection {
+            case .safe: args.append("--safe")
+            case .system: args.append("--system")
+            case .paths(let paths): args += paths
             }
-            progress.begin("Looking for junk")
-        case .processes, .stop:
-            progress.begin("Checking processes")
+            if yes { args.append("--yes") }
         }
-        switch command {
-        case .scan:
-            return try output(ScanReport(items: try await CleanInventory.load(progress: progress), diskFree: ScannerService().getDiskInfo()?.freeStr), CommandOutput.scan)
-        case .clean(let selection, let isConfirmed):
-            let report = CleanAgent().clean(try CleanAgent.choose(selection, from: await CleanInventory.load(progress: progress)), isConfirmed: isConfirmed, progress: progress)
-            progress.finish()
-            if isConfirmed { record(report) }
-            return try output(report, CommandOutput.clean)
-        case .processes:
-            return try output(await ProcessAudit.report(), CommandOutput.processes)
-        case .stop(let pids, let isConfirmed):
-            let report = try await ProcessAudit.stop(pids, isConfirmed: isConfirmed, progress: progress)
-            progress.finish()
-            if isConfirmed { record(report) }
-            return try output(report, CommandOutput.stop)
-        }
+        return try await execute(CLIRequest(args),progress:progress,readable:readable)
     }
 
-    private static func record(_ report: some Encodable) {
+    static func record(_ report: some Encodable) {
         do {
             try CleanHistory.append(encode(report, pretty: false))
         } catch {
@@ -253,7 +215,7 @@ enum CleanHistory {
     static let defaultFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("CleanMacOS/clean-history.jsonl")
 
-    static func recent(from file: URL = defaultFile) -> [String] {
+    static func recent(from file: URL = defaultFile, limit: Int = 5, names: Bool = false) -> [String] {
         guard let data = try? Data(contentsOf: file) else { return [] }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
@@ -263,20 +225,23 @@ enum CleanHistory {
         date.timeStyle = .short
         var rows: [String] = []
         for line in data.split(separator: 10).reversed() {
-            let when: Date, detail: String, failures: Int
+            let when: Date, failures: Int
+            var detail: String
             if let clean = try? decoder.decode(CleanReport.self, from: line), !clean.isDryRun {
                 let count = clean.deleted.count + clean.movedToTrash.count
                 when = clean.date
                 detail = "freed \(clean.freed ?? "0 B"), \(count) \(count == 1 ? "item" : "items")"
                 failures = clean.failed.count
+                if names { detail += "  " + (clean.deleted + clean.movedToTrash + clean.failed).map { $0.name ?? $0.path }.joined(separator: ", ") }
             } else if let stop = try? decoder.decode(StopReport.self, from: line), !stop.isDryRun {
                 let count = stop.stopped.count
                 when = stop.date
                 detail = "Stopped \(count) \(count == 1 ? "process" : "processes")"
                 failures = stop.failed.count
+                if names { detail += "  " + (stop.stopped + stop.failed).map(\.name).joined(separator: ", ") }
             } else { continue }
             rows.append("\(date.string(from: when)), \(detail)" + (failures > 0 ? ", \(failures) failed" : ""))
-            if rows.count == 5 { break }
+            if rows.count == limit { break }
         }
         return rows
     }
@@ -310,15 +275,7 @@ enum CommandOutput {
     }
 
     static func scan(_ report: ScanReport) -> String {
-        let names = [("safe", "Safe to remove"), ("review", "Check first"), ("system", "Needs an administrator"), ("manual", "Keep or review in MacKit")]
-        var lines = names.map { key, label in
-            let total = report.totals[key]
-            return "\(label): \(total?.size ?? "0 B") (\(total?.count ?? 0) items)"
-        }
-        lines.append("")
-        lines += report.items.prefix(10).map { "\(column($0.size)) \($0.name)  \($0.reason)" }
-        lines.append("\nPreview safe cleanup with mackit clean --safe")
-        return lines.joined(separator: "\n")
+        CLITerminal.current.scan(report)
     }
 
     static func clean(_ report: CleanReport) -> String {

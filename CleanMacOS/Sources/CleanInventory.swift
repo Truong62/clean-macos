@@ -22,6 +22,7 @@ enum CleanInventory {
             observations.withLock { $0[artifact.path] = result.facts }
             return result.size
         }).0
+        progress.begin("Looking in app caches")
         let paths = folders.flatMap { folder in contents(of: folder).filter { !folders.contains($0.path) } }
         let children = ScannerService.parallelMap(paths) { item in
             var child = item
@@ -29,6 +30,7 @@ enum CleanInventory {
                 let result = FolderInspector.measure(item.path)
                 observations.withLock { $0[item.path] = result.facts }
                 child.size = result.size
+                progress.found(result.size)
             } else {
                 var directory: ObjCBool = false
                 FileManager.default.fileExists(atPath: item.path, isDirectory: &directory)
@@ -63,7 +65,10 @@ enum CleanInventory {
             }
             return CleanItem(artifact: artifact, verdict: CleanPolicy.verdict(for: artifact, facts: facts, in: context))
         }
-        return grouped(items, in: folders).sorted { $0.artifact.size > $1.artifact.size }
+        return grouped(items, in: folders).flatMap { item -> [CleanItem] in
+            guard item.verdict.tier == .review, !item.members.isEmpty else { return [item] }
+            return item.members.map { CleanItem(artifact: $0, verdict: $0.scanVerdict ?? item.verdict) }
+        }.sorted { $0.artifact.size > $1.artifact.size }
     }
 
     static func grouped(_ items: [CleanItem], in folders: [String]) -> [CleanItem] {
@@ -93,7 +98,7 @@ enum CleanInventory {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
         return names.map { name in
             let path = "\(folder)/\(name)"
-            return Artifact(path: path, name: name, size: 0, category: .system, description: "Inside \(folder)",
+            return Artifact(path: path, name: name, size: 0, category: folder.contains("Caches") || folder.hasSuffix(".cache") ? .caches : .system, description: "Inside \(folder)",
                             needsSudo: CleanPolicy.systemFolders.contains(folder))
         }
     }

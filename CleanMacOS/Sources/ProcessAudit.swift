@@ -76,11 +76,11 @@ enum ProcessAudit {
     static let systemFolders = ["/System/", "/usr/libexec/", "/usr/sbin/", "/sbin/", "/bin/"]
     static let managedFolders = ["/System/", "/usr/", "/Library/", "/Applications/", "/sbin/", "/bin/"]
 
-    static func items(from samples: [AuditedProcess], in context: ProcessContext) -> [ProcessReport.Item] {
+    static func items(from samples: [AuditedProcess], in context: ProcessContext, all: Bool = false) -> [ProcessReport.Item] {
         let leftovers = Set(samples.filter { isLeftover($0, user: context.user) }.map(\.pid))
         return samples.compactMap { sample in
             let concerns = concerns(of: sample, isLeftoverRoot: leftovers.contains(sample.pid) && !leftovers.contains(sample.ppid), in: context)
-            guard !concerns.isEmpty else { return nil }
+            guard all || !concerns.isEmpty else { return nil }
             return ProcessReport.Item(
                 pid: sample.pid, name: sample.name, command: redacted(sample.command), memory: formatBytes(sample.memoryBytes),
                 runningFor: duration(sample.age), cpuPercent: sample.cpuPercent, concerns: concerns,
@@ -117,9 +117,9 @@ enum ProcessAudit {
         return Set(ancestors.map(\.pid) + (agent.map { tree(of: [$0], in: samples) } ?? []))
     }
 
-    static func report() async throws -> ProcessReport {
+    static func report(all: Bool = false) async throws -> ProcessReport {
         let samples = try samples()
-        let found = items(from: samples, in: await context(samples))
+        let found = items(from: samples, in: await context(samples), all: all)
         let folders = folders(of: found.map(\.pid))
         let items = found.map { item in
             var item = item
@@ -212,7 +212,7 @@ enum ProcessAudit {
         return parseFolders(CommandRunner.run("/usr/sbin/lsof", ["-w", "-a", "-p", list, "-d", "cwd", "-Fpn"]).output)
     }
 
-    private static func samples() throws -> [AuditedProcess] {
+    static func samples() throws -> [AuditedProcess] {
         let result = CommandRunner.run("/bin/ps", ["-Aww", "-o", "pid=,ppid=,user=,%cpu=,rss=,etime=,time=,args="])
         return try parseSamples(result).map { sample in
             var sample = sample

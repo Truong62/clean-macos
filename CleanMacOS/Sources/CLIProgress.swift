@@ -7,6 +7,8 @@ final class CLIProgress: @unchecked Sendable {
     private let dumb: Bool
     private var timer: DispatchSourceTimer?
     private var step = ""
+    private var bytes: Int64 = 0
+    func found(_ size: Int64) { if terminal { queue.sync { bytes += size } } }
     private var count = 0
     private var total = 0
 
@@ -46,7 +48,7 @@ final class CLIProgress: @unchecked Sendable {
 
     private func render() {
         let ticks = Int((DispatchTime.now().uptimeNanoseconds - started.uptimeNanoseconds) / 100_000_000)
-        FileHandle.standardError.write(Data(Self.line(step, count: count, total: total, ticks: ticks, terminal: terminal, dumb: dumb).utf8))
+        FileHandle.standardError.write(Data(Self.line(bytes > 0 ? step + ", " + formatBytes(bytes) + " found" : step, count: count, total: total, ticks: ticks, terminal: terminal, dumb: dumb).utf8))
     }
 
     func finish() {
