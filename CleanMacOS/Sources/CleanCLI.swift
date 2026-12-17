@@ -199,7 +199,7 @@ enum CleanCLI {
         dispatchMain()
     }
 
-    static func perform(_ command: CleanCommand, progress: CLIProgress, readable: Bool, sandboxed: Bool = CLIEnvironment.sandboxed) async throws -> Data {
+    static func perform(_ command: CleanCommand, progress: CLIProgress, readable: Bool, sandboxed: Bool = CLIEnvironment.sandboxed, useFile: URL = CleanHistory.useFile) async throws -> Data {
         func output<T: Encodable>(_ report: T, _ text: (T) -> String) throws -> Data {
             if readable { return Data(text(report).utf8) }
             return try encode(report, pretty: true)
@@ -215,6 +215,7 @@ enum CleanCLI {
         case .processes, .stop:
             progress.begin("Checking processes")
         }
+        CleanHistory.recordUse(to: useFile)
         switch command {
         case .scan:
             return try output(ScanReport(items: try await CleanInventory.load(progress: progress), diskFree: ScannerService().getDiskInfo()?.freeStr), CommandOutput.scan)
@@ -252,6 +253,19 @@ enum CleanCLI {
 enum CleanHistory {
     static let defaultFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("CleanMacOS/clean-history.jsonl")
+
+    static let useFile = defaultFile.deletingLastPathComponent().appendingPathComponent("last-use")
+
+    static func recordUse(to file: URL = useFile) {
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(Date.now.ISO8601Format().utf8).write(to: file, options: .atomic)
+        } catch {}
+    }
+
+    static func wasUsed(file: URL = useFile, recent: [String]) -> Bool {
+        !recent.isEmpty || FileManager.default.fileExists(atPath: file.path)
+    }
 
     static func recent(from file: URL = defaultFile) -> [String] {
         guard let data = try? Data(contentsOf: file) else { return [] }

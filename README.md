@@ -149,7 +149,7 @@ mackit stop --pid <pid> --yes     # ask a listed process to quit
 - Personal data, macOS processes and the agent's own session are refused.
 - Every change is logged in `~/Library/Application Support/CleanMacOS/clean-history.jsonl`.
 
-The command is installed when MacKit opens for the first time. To let your AI app use it, open MacKit, choose AI Assistant and press Turn On.
+The command is installed when MacKit opens for the first time. To let your AI app use it, open MacKit, choose AI Assistant and press Turn On. Then follow the steps on that page to grant Full Disk Access and try your first request.
 
 `evals/mackit-clean` holds the test cases for the rules and for agent behaviour.
 

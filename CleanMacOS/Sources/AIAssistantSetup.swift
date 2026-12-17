@@ -1,6 +1,32 @@
 import Foundation
 
 struct AIAssistantSetup {
+    enum Step: Int, CaseIterable {
+        case connect = 1, access, ask
+
+        var title: String {
+            switch self {
+            case .connect: "Turn on MacKit for your AI apps"
+            case .access: "Let MacKit see your whole disk"
+            case .ask: "Ask for the first time"
+            }
+        }
+    }
+
+    static func currentStep(enabled: Bool, hasAccess: Bool, wasUsed: Bool) -> Step? {
+        if !enabled { return .connect }
+        if !hasAccess { return .access }
+        return wasUsed ? nil : .ask
+    }
+
+    static let returnKey = "aiAssistant.return"
+
+    static func consumeReturn(defaults: UserDefaults = .standard) -> Bool {
+        guard defaults.bool(forKey: returnKey) else { return false }
+        defaults.removeObject(forKey: returnKey)
+        return true
+    }
+
     static let enabledKey = "aiAssistant.enabled"
     static let commandErrorKey = "aiAssistant.commandError"
     static let errorKey = "aiAssistant.error"

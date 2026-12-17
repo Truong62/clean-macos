@@ -14,6 +14,9 @@ struct ContentView: View {
                 mainContent
             }
         }
+        .onAppear {
+            if AIAssistantSetup.consumeReturn() { currentPage = .aiAssistant }
+        }
         .sheet(isPresented: $vm.isAskingPermission) { PermissionView().frame(width: 600, height: 640) }
         .overlay { UpdateModal(updater: updater) }
     }

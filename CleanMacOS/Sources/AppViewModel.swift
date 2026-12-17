@@ -56,8 +56,8 @@ final class AppViewModel: ObservableObject {
         checkPermission()
     }
 
-    func checkPermission() {
-        let isGranted = probeAccess()
+    func checkPermission(probed: Bool? = nil) {
+        let isGranted = probed ?? probeAccess()
         if isGranted { UserDefaults.standard.set(appVersion, forKey: Self.grantedVersionKey) }
         hasFullDiskAccess = isGranted
     }
