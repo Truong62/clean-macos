@@ -94,6 +94,12 @@ struct Artifact: Identifiable, Hashable, Sendable {
     var isPersonalData: Bool = false
     var children: [Artifact]? = nil
     var sizeIsLowerBound: Bool = false
+    var scanVerdict: CleanVerdict?
+    var isGroup = false
+    var versionLink: String?
+    var requiresSelection = false
+
+    var targets: [Artifact] { isGroup ? children ?? [] : [self] }
 
     var sizeHuman: String { (sizeIsLowerBound ? "≥ " : "") + formatBytes(size) }
 

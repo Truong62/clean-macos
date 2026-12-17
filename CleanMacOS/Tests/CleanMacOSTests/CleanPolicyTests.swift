@@ -88,8 +88,8 @@ struct CleanPolicyTests {
         #expect(tier("~/Library/Caches/Google/AndroidStudio2026.1") == .review)
         #expect(tier("~/Library/Caches/com.spotify.client", running: ["com.spotify.client"]) == .review)
         #expect(tier("~/Library/Caches/com.spotify.client", facts: ItemFacts(isOpen: true)) == .review)
-        #expect(tier("~/Library/Application Support/Slack/Cache") == .safe)
-        #expect(tier("~/Library/Application Support/Slack/Cache", running: ["slack"]) == .review)
+        #expect(tier("~/Library/Application Support/Slack/Cache", facts: ItemFacts(chromiumCache: true)) == .safe)
+        #expect(tier("~/Library/Application Support/Slack/Cache", facts: ItemFacts(chromiumCache: true), running: ["slack"]) == .review)
         #expect(tier("~/Library/Application Support/Zoom/data") == .review)
     }
 

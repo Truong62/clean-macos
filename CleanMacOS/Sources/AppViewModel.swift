@@ -169,13 +169,12 @@ final class AppViewModel: ObservableObject {
         selectedArtifacts.removeAll()
 
         do {
-            let (found, _, _) = try await scanner.scan(rootPath: scanPath, skipHidden: skipHidden) { [weak self] found, info, snaps in
+            let (found, _, _) = try await scanner.scan(rootPath: scanPath, skipHidden: skipHidden, onInitialResults: { [weak self] found, info, snaps in
                 await self?.showInitialScan(found, info: info, snapshots: snaps, id: id)
-            }
+            })
             guard scanID == id else { return }
             let minBytes = Int64(minFileSizeMB) * 1_048_576
-            artifacts += found.filter { $0.path == "brew cleanup" && $0.size >= minBytes }
-            artifacts.sort { $0.size > $1.size }
+            artifacts = found.filter { $0.size >= minBytes || $0.scanVerdict != nil }
             if !isCleaning {
                 statusMessage = "Found \(artifacts.count) items (\(formatBytes(totalCleanableSize)) cleanable)"
             }
@@ -194,7 +193,7 @@ final class AppViewModel: ObservableObject {
         diskInfo = info
         self.snapshots = snapshots
         isScanning = false
-        statusMessage = "Found \(artifacts.count) items — checking Homebrew…"
+        statusMessage = "Found \(artifacts.count) items. Checking for more files…"
     }
 
     func requestClean() {
@@ -217,6 +216,7 @@ final class AppViewModel: ObservableObject {
             return
         }
 
+        scanID = UUID()
         isCleaning = true
         statusMessage = "Cleaning \(selected.count) items..."
         let freeBefore = scanner.getDiskInfo()?.free
@@ -303,8 +303,7 @@ final class AppViewModel: ObservableObject {
     }
 
     func selectAll() {
-        // Skip sudo items (can't delete) and personal data (must be opted in deliberately).
-        let ids = filteredArtifacts.filter { !$0.needsSudo && !$0.isPersonalData }.map(\.id)
+        let ids = filteredArtifacts.filter { !$0.needsSudo && !$0.isPersonalData && !$0.requiresSelection }.map(\.id)
         selectedArtifacts.formUnion(ids)
     }
 
@@ -325,13 +324,13 @@ final class AppViewModel: ObservableObject {
     }
 
     nonisolated static func removingDescendants(from artifacts: [Artifact]) -> [Artifact] {
-        let sorted = artifacts.sorted { $0.path.count < $1.path.count }
+        let sorted = artifacts.flatMap(\.targets).sorted { $0.path.count < $1.path.count }
         var result: [Artifact] = []
         for artifact in sorted {
             let path = (artifact.path as NSString).standardizingPath
             let isDescendant = result.contains { parent in
                 let parentPath = (parent.path as NSString).standardizingPath
-                return path.hasPrefix(parentPath + "/")
+                return path == parentPath || path.hasPrefix(parentPath + "/")
             }
             if !isDescendant { result.append(artifact) }
         }
@@ -350,6 +349,12 @@ final class AppViewModel: ObservableObject {
         let current = artifacts
         return await Task.detached { [scanner] in
             current.compactMap { artifact in
+                if artifact.isGroup {
+                    let remaining = artifact.targets.filter { child in
+                        !results.contains { $0.success && $0.path == child.path }
+                    }
+                    return DeepScan.group(remaining, name: artifact.name, key: String(artifact.path.dropFirst(7)), detail: artifact.description)
+                }
                 guard artifact.reclaim == .deletePath else {
                     if results.contains(where: { $0.path == artifact.path && $0.success }) { return nil }
                     return artifact

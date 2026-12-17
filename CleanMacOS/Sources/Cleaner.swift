@@ -8,6 +8,19 @@ final class CleanerService: Sendable {
 
         for artifact in artifacts {
             defer { progress?.advance() }
+            if let link = artifact.versionLink {
+                guard URL(fileURLWithPath: link).resolvingSymlinksInPath().path.hasPrefix(artifact.path + "/"),
+                      (try? FileManager.default.destinationOfSymbolicLink(atPath: link)) != nil else {
+                    deleted.append(DeleteResult(path: link, name: artifact.name, size: 0, success: false, error: "The version changed. Scan again."))
+                    continue
+                }
+                do {
+                    try FileManager.default.removeItem(atPath: link)
+                } catch {
+                    deleted.append(DeleteResult(path: link, name: artifact.name, size: 0, success: false, error: Self.errorText(error)))
+                    continue
+                }
+            }
             switch artifact.reclaim {
             case .deletePath:
                 let (result, retry) = deletePath(artifact)
@@ -41,9 +54,8 @@ final class CleanerService: Sendable {
                 continue
             }
 
-            let size = isDir.boolValue
-                ? ScannerService.calculateDirSize(path: path, timeout: 120)
-                : ScannerService.physicalSize(path: path)
+            let size = (try? fm.destinationOfSymbolicLink(atPath: path)) != nil ? 0 :
+                (isDir.boolValue ? ScannerService.calculateDirSize(path: path, timeout: 120) : ScannerService.physicalSize(path: path))
 
             do {
                 try fm.trashItem(at: URL(fileURLWithPath: path), resultingItemURL: nil)
@@ -318,7 +330,7 @@ final class CleanerService: Sendable {
                 path: artifact.path,
                 name: artifact.name,
                 size: artifact.size,
-                freedBytes: freed,
+                freedBytes: artifact.scanVerdict == nil ? freed : artifact.size,
                 success: true,
                 error: nil
             ), [])

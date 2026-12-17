@@ -23,6 +23,9 @@ struct ItemFacts: Equatable {
     var isOpen = false
     var isOwnedByUser = true
     var lastChange = Date.distantPast
+    var chromiumCache = false
+    var spareClone = false
+    var regularFile = false
 }
 
 struct CleanContext {
@@ -38,18 +41,55 @@ enum CleanPolicy {
     static let projectIdleInterval: TimeInterval = 30 * 86_400
     static let tempIdleInterval: TimeInterval = 3 * 86_400
     static let safeCommands: Set<String> = ["brew cleanup", "docker builder prune -af", "docker image prune -f"]
-    static let systemFolders = ["/Library/Caches", "/Library/Logs/DiagnosticReports"]
+    static let systemFolders = ["/Library/Caches"]
     static let sharedTempFolders = ["/private/tmp", "/private/var/tmp"]
     static let selfRebuildingFolders: Set<String> = [
         "node_modules", ".next", ".nuxt", ".svelte-kit", ".angular", ".turbo", ".parcel-cache",
         ".sass-cache", ".webpack", ".dart_tool", "__pycache__", ".pytest_cache",
     ]
     static let safeHomeFolders: Set<String> = [
-        ".npm/_cacache", "go/pkg/mod/cache", ".cargo/registry", ".cargo/git", ".gradle/caches",
+        ".npm/_npx", ".npm/_logs", ".bun/install/cache", ".nvm/.cache", "Library/iTunes/iPhone Software Updates",
+        "Library/iTunes/iPad Software Updates", ".npm/_cacache", "go/pkg/mod/cache", ".cargo/registry", ".cargo/git", ".gradle/caches",
         ".gradle/wrapper/dists", ".composer/cache", ".gem/cache", ".nuget/packages",
         "Library/Developer/Xcode/DerivedData", "Library/Developer/CoreSimulator/Caches",
     ]
-    static let appSupportCaches = ["/Cache", "/CachedData", "/Code Cache", "/CachedExtensionVSIXs", "/Service Worker/CacheStorage"]
+    static let cacheNames: Set<String> = [
+        "Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache", "GraphiteDawnCache", "GrShaderCache",
+        "ShaderCache", "component_crx_cache", "extensions_crx_cache", "crx_cache", "CachedData", "CachedExtensionVSIXs",
+        "OptGuideOnDeviceModel", "optimization_guide_model_store"
+    ]
+    static let protectedStorage: Set<String> = [
+        "IndexedDB", "Local Storage", "Session Storage", "Cookies", "Network", "Login Data", "Extensions", "databases", "File System"
+    ]
+
+    static func supportOwner(_ relative: String, chromium: Bool) -> String? {
+        let parts = relative.components(separatedBy: "/")
+        let start: Int
+        if parts.starts(with: ["Library", "Application Support"]) {
+            start = 2
+        } else if parts.starts(with: ["Library", "Containers"]), parts.dropFirst(3).starts(with: ["Data", "Library", "Application Support"]) {
+            start = 6
+        } else { return nil }
+        let sub = parts.dropFirst(start)
+        guard (2...5).contains(sub.count), let name = sub.last, protectedStorage.isDisjoint(with: sub) else { return nil }
+        if sub.starts(with: ["Adobe", "Common"]), sub.count == 3, ["Media Cache Files", "Media Cache"].contains(name) { return "Adobe" }
+        let service = sub.dropLast().last == "Service Worker" && ["CacheStorage", "ScriptCache"].contains(name)
+        guard service || cacheNames.contains(name), name != "Cache" || chromium else { return nil }
+        if sub.starts(with: ["Google", "Chrome"]) { return "Chrome" }
+        if sub.first == "GoogleUpdater" { return "Google" }
+        return sub.first
+    }
+
+    static func rotated(_ name: String) -> Bool {
+        let ext = (name as NSString).pathExtension
+        return ["gz", "bz2", "old"].contains(ext) || (!ext.isEmpty && ext.allSatisfy { $0.isASCII && $0.isNumber })
+    }
+
+    static func oldDownload(_ name: String, age: TimeInterval, open: Bool) -> Bool {
+        let ext = (name as NSString).pathExtension.lowercased()
+        if ["dmg", "pkg", "iso", "xip"].contains(ext) { return age >= 30 * 86_400 }
+        return !open && ["crdownload", "part", "download"].contains(ext) && age >= 7 * 86_400
+    }
     static let knownToolCaches: Set<String> = [
         "bun", "ccusage", "deno", "go-build", "node", "node-gyp", "pip", "pkg", "pnpm", "pre-commit", "prisma", "ruff", "turbo",
         "typescript", "uv", "yarn",
@@ -93,10 +133,31 @@ enum CleanPolicy {
         let path = normalized(artifact.path)
         let relative = path.hasPrefix(context.home + "/") ? String(path.dropFirst(context.home.count + 1)) : nil
         if artifact.isPersonalData || artifact.category == .personal { return .init(tier: .manual, reason: "Personal data") }
-        if let relative, personalHomeFolders.contains(where: { relative == $0 || relative.hasPrefix($0 + "/") }) {
-            return .init(tier: .manual, reason: "Personal data")
-        }
         if facts.hasSignInData { return .init(tier: .manual, reason: "Contains sign-in data") }
+        if facts.spareClone && !facts.isOpen {
+            return .init(tier: .safe, reason: "An older browser copy that is no longer in use")
+        }
+        if let relative {
+            let parts = relative.components(separatedBy: "/")
+            if parts.first == "Downloads", parts.count == 2, facts.regularFile,
+               oldDownload(artifact.name, age: context.now.timeIntervalSince(facts.lastChange), open: facts.isOpen) {
+                return .init(tier: .review, reason: "An old installer or unfinished download you may still want")
+            }
+            if let owner = supportOwner(relative, chromium: facts.chromiumCache) {
+                return cacheVerdict(owner: owner, facts, context)
+            }
+            if personalHomeFolders.contains(where: { relative == $0 || relative.hasPrefix($0 + "/") })
+                || relative.hasPrefix("Library/Group Containers/group.com.apple.screencapture/ScreenRecordings/") {
+                return .init(tier: .manual, reason: "Personal data")
+            }
+            if parts.count == 6, parts.starts(with: ["Library", "Containers"]), parts[3...4] == ["Data", "tmp"] {
+                return tempVerdict(facts, now: context.now)
+            }
+        }
+        let parent = (path as NSString).deletingLastPathComponent
+        if path.hasPrefix("/Library/Logs/DiagnosticReports/") || parent == "/Library/Logs" || (parent == "/var/log" && facts.regularFile && rotated(artifact.name)) {
+            return .init(tier: .system, reason: "Old logs, needs the macOS password window")
+        }
         if isDirectChild(path, of: sharedTempFolders.map(normalized) + [normalized(context.userTemp)]) {
             return tempVerdict(facts, now: context.now)
         }
@@ -143,7 +204,6 @@ enum CleanPolicy {
         switch parts[1] {
         case "Caches" where parts.count == 3 || (parts[2] == "Google" && parts.count == 4): return parts[parts.count - 1]
         case "Containers" where (relative + "/").contains("/Data/Library/Caches/"): return parts[2]
-        case "Application Support" where appSupportCaches.contains(where: relative.hasSuffix): return parts[2]
         default: return nil
         }
     }

@@ -191,6 +191,7 @@
 		DF5BB4CFC044C4495AE40D9B /* ClipboardPanelView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 100DBFE54165F72538F16CF5 /* ClipboardPanelView.swift */; };
 		DFE1FA6BC2112EE5E7DEF9E0 /* CommandBarSources.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E65DB83CDE579A348546C93 /* CommandBarSources.swift */; };
 		E046123F7CFDF6A8BEB1F1B1 /* HomeComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86DAF5317703A2819563D781 /* HomeComponents.swift */; };
+		E0BC4BC3CD8807B04B5F5EDE /* DeepScan.swift in Sources */ = {isa = PBXBuildFile; fileRef = B086479020E22BFB32581F96 /* DeepScan.swift */; };
 		E67F8371FB22B9CAE438FC82 /* SwitcherPinnedPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5EC0553BFB4B76D8948AE53D /* SwitcherPinnedPreview.swift */; };
 		EB2804A3FF935E9CF1A4AE3F /* SystemMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 146D7CD67B5D337110ABE8C9 /* SystemMonitor.swift */; };
 		EC4CBF72FCB53432FB5C1E03 /* FileThumbnail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 905A24394C7E6C4E7AE06DF2 /* FileThumbnail.swift */; };
@@ -377,6 +378,7 @@
 		AE209C4387DBB6B4A16A5D6D /* ScreenshotLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScreenshotLink.swift; sourceTree = "<group>"; };
 		AEF83F7B546B77C747BCA698 /* CleanMacOS.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = CleanMacOS.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		AFCD8AC096CF7A1CD76FFC3F /* Brightness.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Brightness.swift; sourceTree = "<group>"; };
+		B086479020E22BFB32581F96 /* DeepScan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepScan.swift; sourceTree = "<group>"; };
 		B1D4EAB04E35F58719C5BE24 /* VideoEditDocument.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VideoEditDocument.swift; sourceTree = "<group>"; };
 		B29A072B43E7318968C4AD64 /* HomebrewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomebrewController.swift; sourceTree = "<group>"; };
 		B2BE103969C8404069698816 /* CommandBarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommandBarView.swift; sourceTree = "<group>"; };
@@ -534,6 +536,7 @@
 				51C62FEBF79AE24024B05174 /* CommandScripts.swift */,
 				13997B35568795BEA3BF3A64 /* ContentView.swift */,
 				568625540BB09DFC3B23AF38 /* ControlsView.swift */,
+				B086479020E22BFB32581F96 /* DeepScan.swift */,
 				32689F128B9A23B9FE888D4E /* DemoInput.swift */,
 				485DC44ED86D7BB2B5803378 /* DemoOverlay.swift */,
 				DA627A7F08BAF177E20286D7 /* DevToolsModels.swift */,
@@ -899,6 +902,7 @@
 				FB165D27FB75D56FCDA45D11 /* CommandScripts.swift in Sources */,
 				55D09845383469CB506D3E85 /* ContentView.swift in Sources */,
 				5F089B2C121295BCF555782B /* ControlsView.swift in Sources */,
+				E0BC4BC3CD8807B04B5F5EDE /* DeepScan.swift in Sources */,
 				C4B33DDCF993CC523F222E50 /* DemoInput.swift in Sources */,
 				7E893929047D6767AAD177F5 /* DemoOverlay.swift in Sources */,
 				6BF030E075601987D96F6EFF /* DevToolsModels.swift in Sources */,

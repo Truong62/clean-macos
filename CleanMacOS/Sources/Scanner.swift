@@ -32,6 +32,7 @@ final class ScannerService: Sendable {
 
 
     func scan(rootPath: String, maxDepth: Int = 10, skipHidden: Bool = true,
+              openPaths: Task<Set<String>?, Never>? = nil,
               fixedSize: (@Sendable (Artifact) -> Int64?)? = nil,
               onInitialResults: (@Sendable ([Artifact], DiskInfo?, [Snapshot]) async -> Void)? = nil) async throws -> ([Artifact], DiskInfo?, [Snapshot]) {
         let absRoot = (rootPath as NSString).standardizingPath
@@ -41,6 +42,11 @@ final class ScannerService: Sendable {
             throw NSError(domain: "Scanner", code: 1, userInfo: [NSLocalizedDescriptionKey: "Path is not a directory: \(absRoot)"])
         }
 
+        let deep = Task.detached(priority: .utility) {
+            let open: Set<String>?
+            if let openPaths { open = await openPaths.value } else { open = OpenFiles.paths() }
+            return await DeepScan.current(open: open).scan()
+        }
         async let devArtifacts = scanDevArtifacts(root: absRoot, maxDepth: maxDepth, skipHidden: skipHidden)
         async let fixedArtifacts = scanFixedPaths(size: fixedSize)
         async let dockerArtifacts = scanDocker()
@@ -55,7 +61,7 @@ final class ScannerService: Sendable {
         let snapshots = await snapshotList
 
         await onInitialResults?(allArtifacts, diskInfo, snapshots)
-        let complete = deduplicateArtifacts(allArtifacts + (await brewArtifacts)).sorted { $0.size > $1.size }
+        let complete = Self.merging(allArtifacts + (await brewArtifacts), with: await deep.value)
         return (complete, diskInfo, snapshots)
     }
 
@@ -472,6 +478,39 @@ final class ScannerService: Sendable {
         }
     }
 
+    static func parallelMap<Input, T>(_ inputs: [Input], workers: Int = 12, transform: (Input) -> T) -> [T] {
+        let lock = NSLock()
+        var next = 0
+        var results = [T?](repeating: nil, count: inputs.count)
+        DispatchQueue.concurrentPerform(iterations: min(workers, inputs.count)) { _ in
+            while true {
+                let index = lock.withLock {
+                    defer { next += 1 }
+                    return next
+                }
+                guard index < inputs.count else { return }
+                let value = autoreleasepool { transform(inputs[index]) }
+                lock.withLock { results[index] = value }
+            }
+        }
+        return results.compactMap { $0 }
+    }
+
+    static func merging(_ initial: [Artifact], with deep: [Artifact]) -> [Artifact] {
+        let targets = deep.flatMap(\.targets)
+        let paths = Set(targets.map(\.path))
+        let existing = initial.filter { item in
+            !paths.contains(item.path) && !targets.contains { item.path.hasPrefix($0.path + "/") }
+        }.map { item in
+            var row = item
+            for target in targets where target.path.hasPrefix(item.path + "/") {
+                row.size = max(0, row.size - target.size)
+            }
+            return row
+        }
+        return (existing + deep).sorted { $0.size > $1.size }
+    }
+
     private func deduplicateArtifacts(_ artifacts: [Artifact]) -> [Artifact] {
         let sorted = artifacts.sorted { $0.path.count < $1.path.count }
         var result: [Artifact] = []
@@ -588,34 +627,12 @@ final class ScannerService: Sendable {
             FixedPath(path: hp(".nuget", "packages"), name: "NuGet Cache", category: .caches,
                       description: ".NET NuGet package cache", needsSudo: false),
 
-            // App caches → Caches
-            FixedPath(path: hp("Library", "Application Support", "Code", "Cache"), name: "VS Code Cache", category: .caches,
-                      description: "Visual Studio Code cache", needsSudo: false),
-            FixedPath(path: hp("Library", "Application Support", "Code", "CachedData"), name: "VS Code CachedData", category: .caches,
-                      description: "VS Code cached bytecode", needsSudo: false),
-            FixedPath(path: hp("Library", "Application Support", "Code", "CachedExtensionVSIXs"), name: "VS Code Extension Cache", category: .caches,
-                      description: "VS Code cached extension downloads", needsSudo: false),
             FixedPath(path: hp("Library", "Application Support", "Code", "User", "workspaceStorage"), name: "VS Code Workspace Storage", category: .caches,
                       description: "VS Code per-workspace data (search index, etc.)", needsSudo: false),
-            FixedPath(path: hp("Library", "Application Support", "Slack", "Cache"), name: "Slack Cache", category: .caches,
-                      description: "Slack app cache", needsSudo: false),
-            FixedPath(path: hp("Library", "Application Support", "Slack", "Service Worker", "CacheStorage"), name: "Slack Service Worker", category: .caches,
-                      description: "Slack service worker cache", needsSudo: false),
-            FixedPath(path: hp("Library", "Application Support", "discord", "Cache"), name: "Discord Cache", category: .caches,
-                      description: "Discord app cache", needsSudo: false),
-            FixedPath(path: hp("Library", "Application Support", "Microsoft Teams", "Cache"), name: "Teams Cache", category: .caches,
-                      description: "Microsoft Teams cache", needsSudo: false),
-            FixedPath(path: hp("Library", "Application Support", "Figma", "Cache"), name: "Figma Cache", category: .caches,
-                      description: "Figma desktop app cache", needsSudo: false),
             FixedPath(path: hp("Library", "Application Support", "Zoom", "data"), name: "Zoom Data", category: .caches,
                       description: "Zoom recordings, cache and data", needsSudo: false),
             FixedPath(path: hp("Library", "Application Support", "Telegram Desktop", "tdata", "user_data"), name: "Telegram Cache", category: .caches,
                       description: "Telegram media & message cache", needsSudo: false),
-            FixedPath(path: hp("Library", "Application Support", "Claude", "Cache"), name: "Claude Cache", category: .caches,
-                      description: "Claude Desktop renderer cache (rebuildable)", needsSudo: false),
-            FixedPath(path: hp("Library", "Application Support", "Claude", "Code Cache"), name: "Claude Code Cache", category: .caches,
-                      description: "Claude Desktop compiled code cache", needsSudo: false),
-            // Cowork/agent VMs — large but Claude re-downloads them on demand → flagged, never auto-selected
             FixedPath(path: hp("Library", "Application Support", "Claude", "vm_bundles"), name: "Claude Cowork VM Bundles", category: .caches,
                       description: "Cowork VM images — large, re-downloaded on demand", needsSudo: false, isPersonalData: true),
             FixedPath(path: hp("Library", "Application Support", "Claude", "claude-code-vm"), name: "Claude Code VM", category: .caches,
@@ -626,12 +643,8 @@ final class ScannerService: Sendable {
                       description: "Application log files", needsSudo: false),
             FixedPath(path: hp(".Trash"), name: "Trash", category: .system,
                       description: "Files in Trash (not yet permanently deleted)", needsSudo: false),
-            FixedPath(path: "/var/log", name: "System Logs", category: .system,
-                      description: "System log files (asl, install, wifi, etc.)", needsSudo: true),
             FixedPath(path: hp("Library", "Logs", "DiagnosticReports"), name: "User Crash Reports", category: .system,
                       description: "Application crash logs (.ips, .crash files)", needsSudo: false),
-            FixedPath(path: "/Library/Logs/DiagnosticReports", name: "System Crash Reports", category: .system,
-                      description: "System-level crash & hang reports", needsSudo: true),
             FixedPath(path: "/cores", name: "Core Dumps", category: .system,
                       description: "Process core dump files (can be 1-10GB each)", needsSudo: true),
             FixedPath(path: hp("Library", "Logs", "JetBrains"), name: "JetBrains Logs", category: .system,

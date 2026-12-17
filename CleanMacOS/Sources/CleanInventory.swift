@@ -13,8 +13,9 @@ enum CleanInventory {
             folders.contains { isSame($0, path) } || path == "/tmp" || path.hasPrefix("\(home)/.cache/")
         }
         let patterns = ScannerService.patternMap()
+        let open = Task.detached { OpenFiles.paths() }
         async let docker = DockerCache.artifacts()
-        async let scanned = ScannerService().scan(rootPath: home, fixedSize: { artifact in
+        async let scanned = ScannerService().scan(rootPath: home, openPaths: open, fixedSize: { artifact in
             if excluded(artifact.path) { return 0 }
             if artifact.isPersonalData { return nil }
             let result = FolderInspector.measure(artifact.path)
@@ -22,7 +23,7 @@ enum CleanInventory {
             return result.size
         }).0
         let paths = folders.flatMap { folder in contents(of: folder).filter { !folders.contains($0.path) } }
-        let children = parallelMap(paths) { item in
+        let children = ScannerService.parallelMap(paths) { item in
             var child = item
             if patterns[item.name] == nil {
                 let result = FolderInspector.measure(item.path)
@@ -38,7 +39,7 @@ enum CleanInventory {
         }
         let found = try await scanned.filter { artifact in
             guard !excluded(artifact.path), artifact.reclaim.commandString?.hasPrefix("docker") != true else { return false }
-            return artifact.size >= CleanAgent.minBytes || artifact.reclaim.isCommand
+            return artifact.scanVerdict != nil || artifact.size >= CleanAgent.minBytes || artifact.reclaim.isCommand
                 || folders.contains((artifact.path as NSString).deletingLastPathComponent)
         }
         let apps = NSWorkspace.shared.runningApplications.flatMap {
@@ -46,12 +47,15 @@ enum CleanInventory {
         }
         let context = CleanContext(home: home, userTemp: userTemp, userCache: userCache, runningApps: Set(apps), now: .now,
                                    project: GitProject.state(of:))
-        let openPaths = OpenFiles.paths()
+        let openPaths = await open.value ?? []
         let artifacts = await found + children + docker
         let inspected = observations.withLock { $0 }
         progress.begin("Checking what is safe to remove", total: artifacts.count)
-        let items = parallelMap(artifacts) { artifact in
+        let items = ScannerService.parallelMap(artifacts) { artifact in
             defer { progress.advance() }
+            if let verdict = artifact.scanVerdict {
+                return CleanItem(artifact: artifact, verdict: verdict, members: artifact.isGroup ? artifact.targets : [])
+            }
             var facts = ItemFacts()
             if !artifact.isPersonalData, !artifact.reclaim.isCommand, patterns[artifact.name] == nil {
                 facts = inspected[artifact.path] ?? FolderInspector.inspect(artifact.path)
@@ -62,26 +66,17 @@ enum CleanInventory {
         return grouped(items, in: folders).sorted { $0.artifact.size > $1.artifact.size }
     }
 
-    private static func parallelMap<T>(_ inputs: [Artifact], transform: (Artifact) -> T) -> [T] {
-        let lock = NSLock()
-        var next = 0
-        var results = [T?](repeating: nil, count: inputs.count)
-        DispatchQueue.concurrentPerform(iterations: min(12, inputs.count)) { _ in
-            while true {
-                let index = lock.withLock {
-                    defer { next += 1 }
-                    return next
-                }
-                guard index < inputs.count else { return }
-                let value = autoreleasepool { transform(inputs[index]) }
-                lock.withLock { results[index] = value }
+    static func grouped(_ items: [CleanItem], in folders: [String]) -> [CleanItem] {
+        let items = items.flatMap { item -> [CleanItem] in
+            guard item.artifact.path == "mackit:temporary" else { return [item] }
+            return CleanTier.allCases.compactMap { tier in
+                let children = item.members.filter { $0.scanVerdict?.tier == tier }
+                guard let group = DeepScan.group(children, name: item.artifact.name, key: "temporary/" + tier.rawValue,
+                                                detail: item.artifact.description), let verdict = group.scanVerdict else { return nil }
+                return CleanItem(artifact: group, verdict: verdict, members: children)
             }
         }
-        return results.compactMap { $0 }
-    }
-
-    static func grouped(_ items: [CleanItem], in folders: [String]) -> [CleanItem] {
-        let isLarge = { (item: CleanItem) in item.artifact.size >= CleanAgent.minBytes || item.artifact.reclaim.isCommand }
+        let isLarge = { (item: CleanItem) in item.artifact.scanVerdict != nil || item.artifact.size >= CleanAgent.minBytes || item.artifact.reclaim.isCommand }
         let small = Dictionary(grouping: items.filter { !isLarge($0) && [.safe, .system].contains($0.verdict.tier) }) {
             ($0.artifact.path as NSString).deletingLastPathComponent
         }
@@ -107,7 +102,7 @@ enum CleanInventory {
         CleanPolicy.normalized(lhs) == CleanPolicy.normalized(rhs)
     }
 
-    private static func darwinFolder(_ name: Int32) -> String {
+    static func darwinFolder(_ name: Int32) -> String {
         var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
         confstr(name, &buffer, buffer.count)
         return (String(cString: buffer) as NSString).standardizingPath
@@ -156,14 +151,14 @@ enum FolderInspector {
 }
 
 enum OpenFiles {
-    static func paths() -> Set<String> {
+    static func paths() -> Set<String>? {
         let output = CommandRunner.run("/usr/sbin/lsof", ["-nP", "-w", "-u", NSUserName(), "-Fn"]).output
         var paths: Set<String> = []
         for line in output.split(separator: "\n") where line.hasPrefix("n/") {
             var path = CleanPolicy.normalized(String(line.dropFirst()))
             while path.count > 1, paths.insert(path).inserted { path = (path as NSString).deletingLastPathComponent }
         }
-        return paths
+        return paths.isEmpty ? nil : paths
     }
 }
 
