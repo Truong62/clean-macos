@@ -8,6 +8,19 @@
 
     <!-- Paste new <item> blocks here when releasing (newest first) -->
     <item>
+      <title>Version 1.0.68</title>
+      <pubDate>Thu, 17 Dec 2026 14:43:02 +0700</pubDate>
+      <sparkle:version>69</sparkle:version>
+      <sparkle:shortVersionString>1.0.68</sparkle:shortVersionString>
+      <description><![CDATA[
+        <ul><li>Setting up your AI app is now three clear steps. The page moves on by itself, picks up where you were after macOS restarts MacKit, and tells you when the first request arrives</li><li>Type mackit for a menu: clean up, find big files, uninstall an app, see what slows this Mac down, open ports, login items and history</li><li>Pick single items to remove with the arrow keys and space, or name them by a short code. mackit show tells you what an item is, why it is there and what happens when you remove it</li><li>Filter by kind, size, age or name, and leave items out with --except</li><li>Clearer lists that say which project a folder or task belongs to</li><li>Sign-ins, personal data and app data stay protected. Items that changed since the scan are checked again before anything is removed</li></ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/Truong62/clean-macos/releases/download/v1.0.68/MacKit-1.0.68.dmg"
+        type="application/octet-stream"
+        sparkle:edSignature="VFVDNt+wpSnJ6qbW3tlf1fEsd0gmn9o3HNCxZUPTT7ciB/m9AK3EsyqKUPxckn4J0u7pUTbQZC3ZhDnkdNyvAw==" length="11598472" />
+    </item>
+    <item>
       <title>Version 1.0.67</title>
       <pubDate>Thu, 17 Dec 2026 12:07:56 +0700</pubDate>
       <sparkle:version>68</sparkle:version>
