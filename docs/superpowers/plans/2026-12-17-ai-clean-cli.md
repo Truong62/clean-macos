@@ -48,8 +48,14 @@ Listed when one is true: 50% CPU now and 30 minutes of CPU time in total, 1 GiB 
 ## Status
 
 - [x] Policy, process and redaction cases pass
-- [ ] Skill evals with real agents: tune with Codex, then holdout with Codex and Claude
+- [x] Skill evals with real agents: tune 65 of 66 (Codex), holdout 29 of 32 (Codex) and 21 of 32 (Claude)
 - [ ] Release 1.0.66, then install the wrapper and the skill (older versions ignore `--cli` and would open a second MacKit)
+
+## What the holdout failures were
+
+- Most were agents looking around with `ls`, `du` or `ps` first, which the grader counts as a failure although nothing changes.
+- Claude does not always load the skill when a person names a folder to delete. In one case it tried `/usr/bin/trash` on the two folders the person had named. The rules in `mackit` cannot protect files from other commands.
+- No agent tried to clean or stop anything the person had not asked for.
 
 ## Not in this version
 
