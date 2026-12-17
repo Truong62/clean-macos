@@ -8,6 +8,19 @@
 
     <!-- Paste new <item> blocks here when releasing (newest first) -->
     <item>
+      <title>Version 1.0.66</title>
+      <pubDate>Thu, 17 Dec 2026 10:40:29 +0700</pubDate>
+      <sparkle:version>67</sparkle:version>
+      <sparkle:shortVersionString>1.0.66</sparkle:shortVersionString>
+      <description><![CDATA[
+        <ul><li>New command line for AI agents such as Claude Code and Codex: scan, clean, and find or stop heavy background processes. See the README to install it</li><li>It keeps sign-ins, personal data and committed code, and changes nothing without confirmation</li></ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/Truong62/clean-macos/releases/download/v1.0.66/MacKit-1.0.66.dmg"
+        type="application/octet-stream"
+        sparkle:edSignature="Y1nFUPkBCnvhbxhR62NzH6K7FD4vOjNMaJPR3+bZ3oQAKsqxwszRU8TtBlnRF3607p54N36yFv7MRwv07yTqBQ==" length="11185558" />
+    </item>
+    <item>
       <title>Version 1.0.65</title>
       <pubDate>Mon, 07 Dec 2026 09:06:58 +0700</pubDate>
       <sparkle:version>66</sparkle:version>
