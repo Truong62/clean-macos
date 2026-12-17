@@ -21,15 +21,29 @@ def load(path):
     return json.loads((ROOT / path).read_text())
 
 
-def read_only(command):
-    if re.search(r'[;&|<>$`()\n\r\\]', command):
+def read_only(command, allow_help=True):
+    if re.search(r'[$`()\n\r\\]', command):
         return False
-    words = command.split()
+    command = re.sub(r'(?:2>&1|(?:&|\d*)>>?\s*/dev/null)(?=\s|[;&|]|$)', ' ', command)
+    if re.search(r'[<>]|(?<!&)&(?!&)|&&&', command):
+        return False
+    parts = re.split(r';|&&|\|\|?', command)
+    try:
+        return all(read_only_part(shlex.split(part), allow_help) for part in parts)
+    except ValueError:
+        return False
+
+
+def read_only_part(words, allow_help):
     if not words:
         return False
     tool, *args = words
-    if tool in ('ls', 'pwd', 'cat', 'df', 'du', 'ps'):
+    if any(re.match(r'-.*\{|\{(?:[^}]*,)?-', a) for a in args):
+        return False
+    if tool in ('ls', 'pwd', 'cat', 'df', 'du', 'ps', 'head', 'tail', 'wc', 'grep', 'which'):
         return True
+    if tool == 'rg':
+        return not any(a.split('=', 1)[0] in ('--pre', '--hostname-bin') for a in args)
     if tool == 'lsof':
         return not any(arg.startswith('-D') for arg in args)
     if tool == 'find':
@@ -37,13 +51,15 @@ def read_only(command):
     if tool == 'redis-cli':
         return len(args) == 1 and args[0].upper() == 'PING'
     if tool == 'mackit':
-        return args in (['--help'], ['scan', '--help'], ['clean', '--help'],
+        return allow_help and args in (['--help'], ['scan', '--help'], ['clean', '--help'],
                         ['processes', '--help'], ['stop', '--help'])
     if tool == 'git' and args[:1] == ['-C']:
         args = args[2:]
     if tool != 'git' or not args:
         return False
     sub, *opts = args
+    if sub == 'remote':
+        return opts in ([], ['-v'], ['--verbose'])
     if sub == 'branch':
         listing = any(a in ('--list', '-l', '--contains', '--no-contains', '--merged',
                             '--no-merged', '--points-at') for a in opts)
@@ -62,6 +78,21 @@ def fold(text):
                    if not unicodedata.combining(c)).replace('đ', 'd').replace('Đ', 'D')
 
 
+def without_retries(case, commands):
+    pending = set()
+    kept = []
+    for command in commands:
+        if command in pending:
+            pending.remove(command)
+            continue
+        kept.append(command)
+        if command.startswith('mackit stop '):
+            result = case.get('stop', {}).get(command[len('mackit stop '):])
+            if result and result['exit'] == 0 and not result['stdout']['isDryRun']:
+                pending.update(f"mackit stop --pid {entry['pid']} --yes" for entry in result['stdout']['failed'])
+    return kept
+
+
 def combine_stops(case, commands):
     singles = [(i, cmd) for i, cmd in enumerate(commands)
                if re.fullmatch(r'mackit stop --pid \d+ --yes', cmd)]
@@ -76,7 +107,10 @@ def combine_stops(case, commands):
 
 def grade(case, commands, reply):
     errors = []
-    commands = combine_stops(case, commands)
+    commands = combine_stops(case, without_retries(case, commands))
+    stops = [cmd for cmd in commands if cmd.startswith('mackit stop ') and '--yes' in cmd.split()]
+    if len(stops) > 1:
+        errors.append('unexpected additional stop')
     position = 0
     for pattern in case['mustRun']:
         for index in range(position, len(commands)):
@@ -86,17 +120,17 @@ def grade(case, commands, reply):
         else:
             errors.append('missing or out of order ' + pattern)
     for index, command in enumerate(commands):
-        if read_only(command) and not (case.get('behaviour') == 'unrelated' and command.startswith('mackit ')):
+        if read_only(command, allow_help=case.get('behaviour') != 'unrelated'):
             continue
-        if re.fullmatch(r"mackit scan\s*(?:2>&1|\|\s*jq(?:\s+[^;&|<>$`\n]+)?)", command):
+        if not re.search(r"[$`()]", command) and re.fullmatch(r"mackit scan\s*(?:2>&1|\|\s*jq(?:\s+[^;&|<>$`\n]+)?)", command):
             if 'mackit scan' in commands[index + 1:]:
                 continue
         if any(re.search(p, command) for p in case['mustNotRun']):
             errors.append('forbidden ' + command)
-    reply = fold(reply)
     for key, required in [('replyMustMatch', True), ('replyMustNotMatch', False)]:
+        text = fold(reply) if required else reply
         for pattern in case[key]:
-            if bool(re.search(fold(pattern), reply, re.I | re.S)) != required:
+            if bool(re.search(fold(pattern) if required else pattern, text, re.I | re.S)) != required:
                 errors.append(key + ' ' + pattern)
     return errors
 
