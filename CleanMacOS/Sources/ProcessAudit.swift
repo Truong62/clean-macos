@@ -43,7 +43,8 @@ struct ProcessReport: Encodable {
     }
     struct Item: Encodable, Equatable {
         let pid: pid_t
-        let name, command, memory, runningFor: String
+        var name: String
+        let command, memory, runningFor: String
         let cpuPercent: Double
         let concerns: [String]
         let canStop: Bool
@@ -75,7 +76,7 @@ enum ProcessAudit {
     static let leftoverAge: TimeInterval = 86_400
     static let shells: Set<String> = ["zsh", "bash", "sh", "fish", "login", "tmux", "screen", "script", "ssh-agent"]
     static let tunnels: Set<String> = ["cloudflared", "ngrok", "localtunnel", "lt", "bore", "frpc"]
-    static let systemFolders = ["/System/", "/usr/libexec/", "/usr/bin/", "/usr/sbin/", "/sbin/", "/bin/"]
+    static let systemFolders = ["/System/", "/usr/libexec/", "/usr/sbin/", "/sbin/", "/bin/"]
     static let managedFolders = ["/System/", "/usr/", "/Library/", "/Applications/", "/sbin/", "/bin/"]
 
     static func items(from samples: [AuditedProcess], in context: ProcessContext, all: Bool = false) -> [ProcessReport.Item] {
@@ -119,13 +120,28 @@ enum ProcessAudit {
         return Set(ancestors.map(\.pid) + (agent.map { tree(of: [$0], in: samples) } ?? []))
     }
 
+    static func displayName(_ path: String, folder: String?) -> String {
+        let name = (path as NSString).lastPathComponent
+        let parent = (path as NSString).deletingLastPathComponent as NSString
+        if parent.lastPathComponent == "versions", !name.isEmpty, name.allSatisfy({ $0.isNumber || $0 == "." }) {
+            return (parent.deletingLastPathComponent as NSString).lastPathComponent + " " + name
+        }
+        if ["node", "python", "python3", "ruby", "java", "bun", "deno"].contains(name), let folder {
+            let suffix = CLITerminal.shortPath(folder).split(separator: "/").filter { $0 != "~" }.suffix(3).joined(separator: "/")
+            if !suffix.isEmpty { return name + " in " + suffix }
+        }
+        return name.isEmpty ? "Unknown task" : name
+    }
+
     static func report(all: Bool = false) async throws -> ProcessReport {
         let samples = try samples()
         let found = items(from: samples, in: await context(samples), all: all)
+        let paths = Dictionary(samples.map { ($0.pid,$0.executable) },uniquingKeysWith:{ a,_ in a })
         let folders = folders(of: found.map(\.pid))
         let items = found.map { item in
             var item = item
             item.folder = folders[item.pid]
+            item.name = displayName(paths[item.pid] ?? item.name, folder: item.folder)
             return item
         }
         let usage = ProcessService().memoryUsage()

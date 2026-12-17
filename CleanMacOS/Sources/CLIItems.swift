@@ -73,7 +73,7 @@ extension ScanReport.Item {
 
   func details(_ children: [Part], command: String?) -> [String] {
     [
-      name + "  " + size, description,
+      name + "  " + size, description.hasPrefix("Inside /") ? "" : description,
       (CLITerminal.groups.first { $0.0 == tier }?.1 ?? "") + "  " + reason, path,
       "Belongs to " + owner,
       "Last changed " + (changed?.formatted() ?? "unknown"), effect, command ?? "",
@@ -161,7 +161,6 @@ extension CleanInventory {
         {
           reason = "The version changed"
         }
-        if facts.isOpen || facts.hasSocket { reason = "Still in use" }
         if facts.isUnreadable { reason = "Could not check all files" }
         if a.path.hasPrefix("/")
           && CleanPolicy.normalized(URL(fileURLWithPath: a.path).resolvingSymlinksInPath().path)
@@ -192,4 +191,11 @@ extension CleanInventory {
         userCache: darwinFolder(_CS_DARWIN_USER_CACHE_DIR),
         runningApps: Set(apps), now: .now, project: GitProject.state(of:)))
   }
+}
+
+extension CLITerminal {
+    static func shortPath(_ path: String) -> String {
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        return path == home || path.hasPrefix(home+"/") ? "~"+path.dropFirst(home.count) : path
+    }
 }

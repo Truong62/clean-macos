@@ -69,7 +69,8 @@ struct ScanReport: Codable {
         let id, original, type, owner: String
         let changed: Date?
         let members: [Part]
-        let path, name, size, reason, description: String
+        var name: String
+        let path, size, reason, description: String
         let bytes: Int64
         let tier: CleanTier
         let command: String?
@@ -85,7 +86,13 @@ struct ScanReport: Codable {
     let items: [Item]
 
     init(items: [CleanItem], diskFree: String?) {
-        self.init(rows: items.map(Item.init), diskFree: diskFree)
+        var rows = items.map(Item.init)
+        let counts = Dictionary(grouping: rows, by: \.name)
+        for i in rows.indices where (counts[rows[i].name]?.count ?? 0) > 1 {
+            let parent = CLITerminal.shortPath((rows[i].path as NSString).deletingLastPathComponent)
+            rows[i].name = rows[i].original + " in " + (parent.hasPrefix("~/") ? String(parent.dropFirst(2)) : parent)
+        }
+        self.init(rows: rows, diskFree: diskFree)
     }
 
     init(rows: [Item], diskFree: String?) {
@@ -126,12 +133,12 @@ struct CleanAgent {
         return chosen
     }
 
-    func clean(_ items: [CleanItem], isConfirmed: Bool, now: Date = .now, progress: CLIProgress? = nil) -> CleanReport {
+    func clean(_ items: [CleanItem], isConfirmed: Bool, now: Date = .now, progress: CLIProgress? = nil, names: [String:String] = [:]) -> CleanReport {
         let targets = { (tier: CleanTier) in items.filter { $0.verdict.tier == tier }.flatMap(\.targets) }
         guard isConfirmed else {
             let entries = { (tiers: [CleanTier]) in
                 items.filter { tiers.contains($0.verdict.tier) }.map {
-                    CleanReport.Entry(path: $0.artifact.path, size: $0.artifact.sizeHuman, error: nil, name: $0.artifact.name)
+                    CleanReport.Entry(path: $0.artifact.path, size: $0.artifact.sizeHuman, error: nil, name: names[$0.artifact.path] ?? $0.artifact.name)
                 }
             }
             return CleanReport(date: now, isDryRun: true, deleted: entries([.safe, .system]), movedToTrash: entries([.review]), failed: [],
@@ -146,7 +153,7 @@ struct CleanAgent {
         for _ in system { progress?.advance() }
         let trashed = cleaner.moveToTrash(review, progress: progress).deleted
         let deleted = removals.flatMap(\.deleted)
-        let entry = { (result: DeleteResult) in CleanReport.Entry(path: result.path, size: formatBytes(result.size), error: result.error, name: result.name) }
+        let entry = { (result: DeleteResult) in CleanReport.Entry(path: result.path, size: formatBytes(result.size), error: result.error, name: names[result.path] ?? result.name) }
         return CleanReport(date: now, isDryRun: false, deleted: deleted.filter(\.success).map(entry),
                            movedToTrash: trashed.filter(\.success).map(entry),
                            failed: (deleted + trashed).filter { !$0.success }.map(entry),

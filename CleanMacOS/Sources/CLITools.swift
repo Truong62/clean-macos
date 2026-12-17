@@ -57,24 +57,15 @@ extension UninstallerService {
 }
 
 extension CLITerminal {
-  func list(_ title: String, _ rows: [String], more: String? = nil) -> String {
-    var lines = [paint(Self.cut(title, width), "1")]
-    lines += rows.prefix(more == nil ? rows.count : 5).map { Self.cut($0, width) }
-    if let more, rows.count > 5 { lines.append(pair("\(rows.count-5) more", more)) }
-    return lines.joined(separator: "\n")
+  func list(_ title:String,_ rows:[String]) -> String {
+    ([paint(Self.cut(title,width),"1")] + rows.map { Self.cut($0,width) }).joined(separator:"\n")
   }
 
-  func files(_ title: String, _ rows: [CLIPicker.Row], limit: Int? = nil) -> String {
+  func files(_ title:String,_ rows:[CLIPicker.Row]) -> String {
     let largest = Double(max(rows.map(\.bytes).max() ?? 1, 1))
     var lines = [paint(title, "1")]
-    for entry in rows.prefix(limit ?? rows.count) {
+    for entry in rows {
       lines.append(row("", formatBytes(entry.bytes), Double(entry.bytes) / largest, entry.name))
-    }
-    if let limit, rows.count > limit {
-      lines.append(
-        pair(
-          "\(rows.count-limit) more",
-          title == "Apps and last use" ? "mackit apps --json" : "mackit big --limit \(rows.count)"))
     }
     return lines.joined(separator: "\n")
   }
@@ -100,6 +91,7 @@ extension CleanCLI {
         let reachable: Bool
       }
       let ports = await PortsService().list()
+      if readable && ports.isEmpty { return Data("No open ports. Run mackit ports to check again.".utf8) }
       let folders = ProcessAudit.folders(of: ports.map(\.pid))
       let items = ports.map {
         Port(
@@ -113,16 +105,16 @@ extension CleanCLI {
           items.map {
             String(format: "%5d  %6d  ", $0.port, $0.pid)
               + ($0.reachable ? "Network  " : "This Mac ") + $0.program + "  " + ($0.folder ?? "")
-          }, more: fromMenu ? nil : "mackit ports --json"))
+          }))
     case "startup":
       let service = LoginItemsService()
       let items = service.list()
       if r.args.isEmpty {
+        if readable && items.isEmpty { return Data("No apps open at login. Try mackit apps.".utf8) }
         return try output(
           ["items": items],
           term.list(
-            "Opens at login", items.map { $0.name + "  " + $0.statusLabel },
-            more: fromMenu ? nil : "mackit startup --json"))
+            "Opens at login", items.map { $0.name + "  " + $0.statusLabel }))
       }
       let matches = items.filter {
         $0.name.lowercased() == r.args[1].lowercased() || $0.path == r.args[1]
@@ -161,6 +153,7 @@ extension CleanCLI {
         }
         if r["sort"] == "memory" { items.sort { $0.memoryBytes > $1.memoryBytes } }
         if r["sort"] == "age" { items.sort { $0.age > $1.age } }
+        if readable && items.isEmpty { return Data("No matching tasks. Try mackit processes --all.".utf8) }
         let labels = items.map {
           String(format: "%6d  %5.1f%%  ", $0.pid, $0.cpuPercent) + $0.memory + "  " + $0.runningFor
             + "  " + $0.name
@@ -169,8 +162,7 @@ extension CleanCLI {
           return try output(
             ProcessReport(memory: report.memory, items: items),
             term.list(
-              "Memory in use  " + report.memory.used + " of " + report.memory.total, labels,
-              more: r["all"] == nil ? "mackit processes --all" : nil))
+              "Memory in use  " + report.memory.used + " of " + report.memory.total, labels))
         }
         progress.finish()
         let rows = items.enumerated().map { i, item in
@@ -195,6 +187,7 @@ extension CleanCLI {
     case "apps":
       progress.begin("Measuring apps")
       let apps = UninstallerService().apps(sort: r["sort"])
+      if readable && apps.isEmpty { return Data("No apps found. Check the Applications folder.".utf8) }
       let rows = apps.map {
         CLIPicker.Row(
           name: $0.name + "  " + ($0.used?.formatted() ?? "Last use unknown"), path: $0.path,
@@ -207,7 +200,7 @@ extension CleanCLI {
         return try await execute(
           CLIRequest(["uninstall", apps[i].path]), progress: progress, readable: readable)
       }
-      return try output(["items": apps], term.files("Apps and last use", rows, limit: 5))
+      return try output(["items": apps], term.files("Apps and last use", rows))
     case "big":
       let root = r.args.first ?? FileManager.default.homeDirectoryForCurrentUser.path
       var dir: ObjCBool = false
@@ -220,11 +213,16 @@ extension CleanCLI {
         root: root, minBytes: r.minimum ?? 500_000_000,
         olderThan: r["older"].flatMap { CLIRequest.age($0) }, limit: r.limit ?? 300,
         excludeLibrary: r.args.isEmpty)
+      if files.isEmpty && readable {
+        let folder = r.args.first.map(CLITerminal.shortPath) ?? "your home folder"
+        return Data(CLITerminal.safe("No files over "+(r["min"] ?? "500 MB")+" in "+folder+". Try mackit big --min 100MB.").utf8)
+      }
       let rows = files.map {
-        CLIPicker.Row(name: $0.path, path: $0.path, reason: $0.modified.formatted(), bytes: $0.size)
+        let locked = bigRestriction($0.path)
+        return CLIPicker.Row(name: $0.path, path: $0.path, reason: locked ?? $0.modified.formatted(), bytes: $0.size,tier:locked == nil ? .review:.manual)
       }
       guard interactive else {
-        return try output(["items": files], term.files("Large files", rows, limit: r.limit ?? 5))
+        return try output(["items": files], term.files("Large files", rows))
       }
       return try trash(rows, app: nil, progress: progress)
     case "uninstall":
@@ -232,12 +230,7 @@ extension CleanCLI {
       let app = try service.resolve(r.args[0])
       progress.begin("Checking app files")
       let rows = service.leftovers(for: app).map {
-        let facts = FolderInspector.inspect($0.path)
-        let keep = facts.hasSignInData || facts.isUnreadable || facts.hasGitClone
-        return CLIPicker.Row(
-          name: $0.name, path: $0.path,
-          reason: keep ? "May contain sign-ins or personal files" : $0.description, bytes: $0.size,
-          tier: keep ? .manual : .review)
+        uninstallRow($0,facts:FolderInspector.inspect($0.path))
       }
       let message = "A person must confirm in a terminal."
       struct Preview: Encodable {
@@ -260,6 +253,7 @@ extension CleanCLI {
     -> Data
   {
     progress.finish()
+    if rows.isEmpty { return Data("No files found. Check mackit apps.".utf8) }
     var picker = CLIPicker(app.map { "Uninstall " + $0.name } ?? "Large files", rows)
     if app != nil { picker.picked = Set(rows.indices.filter { rows[$0].tier != .manual }) }
     let ids = try CLITerminal.pick(
@@ -308,13 +302,27 @@ extension CleanCLI {
       failed: skipped + entries.filter { $0.error != nil }, freed: "0 B",
       diskFree: ScannerService().getDiskInfo()?.freeStr)
     record(report)
-    return Data(CLITerminal.current.results(report, before: before).utf8)
+    let kept = rows.count-report.movedToTrash.count
+    let footer = app == nil ? "" : "\nMacKit kept \(kept) \(kept == 1 ? "file":"files")."
+    return Data((CLITerminal.current.results(report, before: before)+footer).utf8)
+  }
+
+  static func uninstallRow(_ artifact:Artifact, facts:ItemFacts) -> CLIPicker.Row {
+    let signIn = facts.hasSignInData || CleanPolicy.isSignInName(artifact.name.lowercased())
+    let reason = signIn ? "Holds your sign-in for this app. MacKit keeps it." : facts.isUnreadable ? "MacKit could not read this file." : facts.hasGitClone ? "Contains a project." : artifact.description
+    return .init(name:artifact.name,path:artifact.path,reason:reason,bytes:artifact.size,tier:signIn || facts.isUnreadable || facts.hasGitClone ? .manual:.review)
+  }
+
+  static func bigRestriction(_ path:String) -> String? {
+    let lower = path.lowercased()
+    if CleanPolicy.isSignInName((lower as NSString).lastPathComponent) { return "Holds sign-in information" }
+    if lower.contains(".app/") || lower.hasSuffix(".app") || lower.hasPrefix("/applications/") || lower.hasPrefix("/system/") { return "Part of an app or macOS" }
+    return nil
   }
 
   static func trashTargets(
     _ rows: [CLIPicker.Row], app: InstalledApp?, open: Set<String>?, inspect: (String) -> ItemFacts
   ) throws -> [Artifact] {
-    let home = CleanPolicy.normalized(FileManager.default.homeDirectoryForCurrentUser.path)
     return try rows.map { row in
       let path = CleanPolicy.normalized(row.path)
       let facts = inspect(row.path)
@@ -324,12 +332,7 @@ extension CleanCLI {
         open?.contains(path) == false,
         CleanPolicy.normalized(URL(fileURLWithPath: row.path).resolvingSymlinksInPath().path)
           == path,
-        !CleanPolicy.personalHomeFolders.contains(where: {
-          path.hasPrefix(home + "/" + $0 + "/") || path == home + "/" + $0
-        }),
-        app != nil
-          || (!path.hasPrefix("/Applications/") && !path.hasPrefix("/System/")
-            && !path.contains(".app/") && GitProject.state(of: row.path)?.hasTrackedFiles != true)
+        app != nil || (bigRestriction(path) == nil && GitProject.state(of:row.path)?.hasTrackedFiles != true)
       else {
         throw CLIProblem("Keep \(row.name). It is protected, in use or could not be checked.")
       }

@@ -16,12 +16,12 @@ extension CleanCLI {
       let last = ScanReport.last()
       let memory = ProcessService().memoryUsage()
       let heavy = try ProcessAudit.samples().max { $0.memoryBytes < $1.memoryBytes }
-      let junk = last?.items.filter { $0.tier != CleanTier.manual }.map(\.bytes).reduce(Int64(0), +)
+      let junk = last?.items.filter { $0.tier == .safe }.map(\.bytes).reduce(Int64(0), +)
       let fields: [String: String] = [
         "diskUsed": disk?.usedStr ?? "unknown", "diskFree": disk?.freeStr ?? "unknown",
         "memory": formatBytes(Int64(memory.usedBytes)) + " of "
           + formatBytes(Int64(memory.totalBytes)),
-        "junk": junk.map { formatBytes($0) } ?? "unknown",
+        "toCheckFirst": last?.totals["review"]?.size ?? (last == nil ? "unknown":"0 B"), "junk": junk.map { formatBytes($0) } ?? "unknown",
         "lastScan": last?.date.formatted() ?? "never",
         "heaviest": heavy.map { $0.name + " " + formatBytes($0.memoryBytes) } ?? "unknown",
         "fullDiskAccess": AppViewModel.probeFullDiskAccess() ? "on" : "off",
@@ -30,7 +30,8 @@ extension CleanCLI {
         fields,
         (term.disk(disk) + [
           "Memory  " + fields["memory"]!,
-          "Last scan  " + fields["lastScan"]! + ", " + fields["junk"]!,
+          last == nil ? "No scan yet. Run mackit scan" : "Last scan  " + fields["lastScan"]!,
+          last == nil ? "" : "Safe to remove  "+fields["junk"]!+"   Check first  "+fields["toCheckFirst"]!,
           CLITerminal.cut("Most memory  " + fields["heaviest"]!, term.width),
           "Full Disk Access  " + fields["fullDiskAccess"]!,
         ]).joined(separator: "\n"))
@@ -38,9 +39,7 @@ extension CleanCLI {
       let entries = CleanHistory.recent(limit: r.limit ?? Int.max, names: true)
       return try output(
         ["items": entries],
-        term.list(
-          "History", entries, more: r.limit == nil ? "mackit history --limit \(entries.count)" : nil
-        ))
+        entries.isEmpty ? "Nothing yet." : term.list("History", entries))
     case "processes", "stop", "ports", "startup", "apps":
       return try await tools(r, progress: progress, readable: readable, fromMenu: fromMenu)
     case "show" where r.args[0].allSatisfy(\.isNumber):
@@ -108,11 +107,13 @@ extension CleanCLI {
     }
     guard r.name == "scan" || r.name == "clean" else { throw CleanCLIError.usage }
     let rows = try scan.filtered(r)
+    if rows.isEmpty && readable && (r.name == "scan" || r.flags.isEmpty && r.args.isEmpty) { return Data("No items found. Try mackit scan --all.".utf8) }
     if r.name == "scan" {
       let report = ScanReport(rows: Array(rows.prefix(r.limit ?? Int.max)), diskFree: scan.diskFree)
       return try output(
         report, term.scan(report, limit: r["all"] != nil || r.limit != nil ? Int.max : 5))
     }
+    let names = Dictionary(scan.items.map { ($0.path,$0.name) },uniquingKeysWith:{ a,_ in a })
     if r.flags.isEmpty && r.args.isEmpty {
       progress.finish()
       guard term.interactive else { return Data(term.scan(scan).utf8) }
@@ -129,7 +130,7 @@ extension CleanCLI {
           rows[i].details(rows[i].inside, command: scan.command(rows[i]))
         }, open: { try reveal(rows[$0]) })
       if ids.isEmpty { return Data() }
-      let result = remove(ids.map { inventory[$0] }, confirmed: true, progress: progress)
+      let result = remove(ids.map { inventory[$0] }, confirmed: true, progress: progress,names:names)
       return Data(term.results(result, before: disk?.freeStr).utf8)
     }
     let chosen: [CleanItem]
@@ -154,7 +155,7 @@ extension CleanCLI {
         } catch CleanCLIError.notInScan { continue }
       }
     }
-    let report = remove(chosen, confirmed: r.yes, progress: progress)
+    let report = remove(chosen, confirmed: r.yes, progress: progress,names:names)
     if r.yes { return try output(report, term.results(report, before: disk?.freeStr)) }
     return try output(report, term.lines(CommandOutput.clean(report).components(separatedBy: "\n")))
   }
@@ -166,11 +167,11 @@ extension CleanCLI {
     NSWorkspace.shared.activateFileViewerSelecting(paths.map { URL(fileURLWithPath: $0) })
   }
 
-  static func remove(_ items: [CleanItem], confirmed: Bool, progress: CLIProgress) -> CleanReport {
-    if !confirmed { return CleanAgent().clean(items, isConfirmed: false) }
+  static func remove(_ items: [CleanItem], confirmed: Bool, progress: CLIProgress,names:[String:String]) -> CleanReport {
+    if !confirmed { return CleanAgent().clean(items, isConfirmed: false,names:names) }
     progress.begin("Checking selected items")
     let (ready, skipped) = CleanInventory.recheck(items)
-    let result = CleanAgent().clean(ready, isConfirmed: true, progress: progress)
+    let result = CleanAgent().clean(ready, isConfirmed: true, progress: progress,names:names)
     let report = CleanReport(
       date: result.date, isDryRun: false, deleted: result.deleted,
       movedToTrash: result.movedToTrash,

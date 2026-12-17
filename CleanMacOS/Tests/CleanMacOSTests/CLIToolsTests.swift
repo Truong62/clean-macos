@@ -65,4 +65,51 @@ struct CLIToolsTests {
       }
     }
   }
+
+  @Test func userTools() throws {
+    let context = ProcessContext(user:"me",ownTree:[],networkPorts:[:],problem:{_ in nil})
+    let task = AuditedProcess(pid:48022,ppid:1,user:"me",cpuPercent:0,cpuTime:0,age:10,memoryBytes:2_000_000_000,command:"nettop",executable:"/usr/bin/nettop")
+    #expect(try ProcessAudit.targets([48022],samples:[task],context:context,byPort:false) == [48022])
+    #expect(ProcessAudit.displayName("/tmp/claude/versions/2.1.330",folder:nil) == "claude 2.1.330")
+    #expect(ProcessAudit.displayName("/opt/node",folder:"/work/blogs/packages/functions") == "node in blogs/packages/functions")
+  }
+
+  @Test func personalFilesAndSignIns() throws {
+    for dir in ["Movies","Documents","Desktop","Downloads","Pictures"] {
+      #expect(CleanCLI.bigRestriction("/Users/me/"+dir+"/film.mov") == nil)
+    }
+    #expect(CleanCLI.bigRestriction("/Users/me/Downloads/App.app/Contents/file") != nil)
+    #expect(CleanCLI.bigRestriction("/Users/me/Downloads/Cookies") != nil)
+    let row = CleanCLI.uninstallRow(.init(path:"/tmp/app",name:"app",size:0,category:.system,description:"app",needsSudo:false),facts:ItemFacts(hasSignInData:true))
+    #expect(row.tier == .manual)
+    #expect(row.reason == "Holds your sign-in for this app. MacKit keeps it.")
+  }
+
+  @Test func openReview() throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).resolvingSymlinksInPath()
+    try Data().write(to:url)
+    defer { try? FileManager.default.removeItem(at:url) }
+    let a = Artifact(path:url.path,name:"Test",size:0,category:.caches,description:"",needsSudo:false)
+    let context = CleanContext(home:"/Users/me",userTemp:url.deletingLastPathComponent().path,userCache:"",runningApps:[],now:.now,project:{ _ in nil })
+    for tier in [CleanTier.safe,.review] {
+      let item = CleanItem(artifact:a,verdict:.init(tier:tier,reason:"test"))
+      let result = CleanInventory.checked([item],open:[CleanPolicy.normalized(url.path)],context:context)
+      #expect(result.0.isEmpty == (tier == .safe))
+    }
+  }
+
+  @Test func duplicateLabelsAndPreview() throws {
+    let home = FileManager.default.homeDirectoryForCurrentUser.path
+    let items = ["one","two"].map { CleanItem(artifact:.init(path:home+"/"+$0+"/assets/node_modules",name:"node_modules",size:42,category:.developer,description:"",needsSudo:false),verdict:.init(tier:.safe,reason:"test")) }
+    let scan = ScanReport(items:items,diskFree:nil)
+    #expect(scan.items[0].name == "node_modules in one/assets")
+    let names = Dictionary(uniqueKeysWithValues:scan.items.map { ($0.path,$0.name) })
+    let report = CleanAgent().clean(items,isConfirmed:false,names:names)
+    #expect(report.deleted.compactMap(\.name) == scan.items.map(\.name))
+    let t = CLITerminal(width:80,height:24,color:false)
+    #expect(t.list("All",(0..<12).map(String.init)).contains("11"))
+    let empty = CleanHistory.recent(from:FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString))
+    #expect(empty.isEmpty)
+  }
+
 }
