@@ -35,7 +35,7 @@ struct CLIRequestTests {
     #expect(id.count == 5 && id.first!.isLetter && Set(id).isDisjoint(with: "01oli"))
     #expect(try report.resolve("DIST in A").id == id)
     #expect(throws: CLIProblem.self) { try report.resolve("dist") }
-    let collision = ScanReport(items: [item("/36212"),item("/12370")], diskFree: nil)
+    let collision = ScanReport(items: [item("/36212"), item("/12370")], diskFree: nil)
     #expect(collision.items[0].id == collision.items[1].id)
     #expect(throws: CLIProblem.self) { try collision.resolve(collision.items[0].id) }
   }
@@ -65,5 +65,39 @@ struct CLIRequestTests {
         project: { _ in nil }))
     #expect(result.0.isEmpty)
     #expect(result.1.first?.error == "Contains sign-in data")
+  }
+
+  @Test func filtersAndManualID() throws {
+    let manual = CleanItem(
+      artifact: item("/private/dist").artifact,
+      verdict: .init(tier: .manual, reason: "Personal data"))
+    let items = [item("/a/dist"), item("/b/dist"), manual]
+    let report = ScanReport(items: items, diskFree: nil)
+    let request = try CLIRequest([
+      "scan", "--type", "developer", "--min", "1.5GB", "--find", "/B", "--tier", "safe",
+    ])
+    #expect(try report.filtered(request).map(\.path) == ["/b/dist"])
+    let excluded = try CLIRequest([
+      "clean", "--safe", "--except", report.items[0].id, "--except", "dist in B",
+    ])
+    #expect(try report.filtered(excluded).map(\.path) == [manual.artifact.path])
+    let path = try report.resolve(report.items[2].id).path
+    #expect(throws: CleanCLIError.manualOnly([path])) {
+      try CleanAgent.choose(.paths([path]), from: items)
+    }
+    #expect(
+      try CleanCommand.parse(["stop", "--port", "3000"])
+        == .request(CLIRequest(["stop", "--port", "3000"])))
+  }
+
+  @Test func previewNamesAndCache() throws {
+    let scan = ScanReport(items: [item("/a/dist")], diskFree: nil)
+    let copy = try JSONDecoder().decode(ScanReport.self, from: JSONEncoder().encode(scan))
+    #expect(try copy.resolve(scan.items[0].id).name == "dist in a")
+    #expect(CLITerminal.count(1) == "1 item")
+    let terminal = CLITerminal(width: 60, height: 15, color: false)
+    let path = String(repeating: "東京👩‍💻", count: 25)
+    #expect(terminal.wrap(path).joined() == path)
+    #expect(terminal.wrap(path).allSatisfy { CLITerminal.length($0) <= 60 })
   }
 }

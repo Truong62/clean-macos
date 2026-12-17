@@ -8,21 +8,22 @@ enum CleanSelection: Equatable {
 }
 
 enum CleanCommand: Equatable {
+    case request(CLIRequest)
     case scan
     case processes
     case stop([pid_t], isConfirmed: Bool)
     case clean(CleanSelection, isConfirmed: Bool)
 
     static func parse(_ arguments: [String]) throws -> CleanCommand {
-        guard let request = try? CLIRequest(arguments) else { throw CleanCLIError.usage }
+        guard !arguments.isEmpty, let request = try? CLIRequest(arguments) else { throw CleanCLIError.usage }
         switch request.name {
         case "scan" where arguments.count == 1: return .scan
         case "processes" where arguments.count == 1: return .processes
-        case "stop": return .stop(request.args.compactMap { pid_t($0) }, isConfirmed: request.yes)
-        case "clean":
+        case "stop" where request["port"] == nil: return .stop(request.args.compactMap { pid_t($0) }, isConfirmed: request.yes)
+        case "clean" where request["except"] == nil && request["min"] == nil && request["type"] == nil:
             let selection: CleanSelection = request["safe"] != nil ? .safe : request["system"] != nil ? .system : .paths(request.args)
             return .clean(selection, isConfirmed: request.yes)
-        default: throw CleanCLIError.usage
+        default: return .request(request)
         }
     }
 }
@@ -158,7 +159,7 @@ enum CleanCLI {
 
     static func run(_ arguments: [String]) -> Never {
         let readable = isatty(1) == 1 && !arguments.contains("--json")
-        let progress = CLIProgress()
+        let progress = CLIProgress(terminal: readable && isatty(2) == 1)
         Task.detached {
             do {
                 let input = arguments.filter { $0 != "--json" }
@@ -167,7 +168,7 @@ enum CleanCLI {
                     output = try await menu(progress)
                 } else {
                     let request = try CLIRequest(input, interactive: readable)
-                    output = try await execute(request, progress: progress, readable: readable)
+                    output = try await perform(.request(request), progress: progress, readable: readable)
                 }
                 progress.finish()
                 FileHandle.standardOutput.write(output + Data("\n".utf8))
@@ -182,9 +183,13 @@ enum CleanCLI {
     }
 
     static func perform(_ command: CleanCommand, progress: CLIProgress, readable: Bool, sandboxed: Bool = CLIEnvironment.sandboxed) async throws -> Data {
+        if case .request(let request) = command, request.name == "help" {
+            return try await execute(request,progress:progress,readable:readable)
+        }
         guard !sandboxed else { throw CleanCLIError.sandbox }
         var args: [String]
         switch command {
+        case .request(let request): return try await execute(request,progress:progress,readable:readable)
         case .scan: args = ["scan"]
         case .processes: args = ["processes"]
         case .stop(let pids, let yes): args = ["stop"] + pids.map(String.init) + (yes ? ["--yes"] : [])
@@ -287,7 +292,8 @@ enum CommandOutput {
         let count = report.deleted.count + report.movedToTrash.count
         let summary = report.isDryRun ? "Preview: \(count) items. Nothing was removed." :
             "Freed \(report.freed ?? "0 B"). Moved \(report.movedToTrash.count) items to the Trash."
-        let items = (report.deleted + report.movedToTrash).prefix(10).map { "\(column($0.size)) \($0.name ?? $0.path)" }
+        let items = report.deleted.map { "Delete  \(column($0.size)) \(CLITerminal.safe($0.name ?? $0.path))" }
+            + report.movedToTrash.map { "Trash   \(column($0.size)) \(CLITerminal.safe($0.name ?? $0.path))" }
         let failures = report.failed.map { "Failed: \($0.path)  \($0.error ?? "Could not remove item")" }
         let next = report.isDryRun ? "To confirm, repeat this command with --yes" : "Check remaining space with mackit scan"
         return ([summary] + items + failures + [next]).joined(separator: "\n")
@@ -302,7 +308,7 @@ enum CommandOutput {
 
     static func stop(_ report: StopReport) -> String {
         let summary = report.isDryRun ? "Preview: \(report.stopped.count) tasks. Nothing was stopped." : "Stopped \(report.stopped.count) tasks."
-        let items = report.stopped.prefix(10).map { "\($0.pid)  \($0.name)" }
+        let items = report.stopped.map { "\($0.pid)  \($0.name)" }
         let failures = report.failed.map { "Failed: \($0.pid)  \($0.name)  \($0.error ?? "Still running")" }
         let next = report.isDryRun ? "To confirm, repeat this command with --yes" : "Check again with mackit processes"
         return ([summary] + items + failures + [next]).joined(separator: "\n")

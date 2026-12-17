@@ -103,7 +103,7 @@ enum PortsJobsError: LocalizedError {
     }
 }
 
-struct LoginItem: Identifiable, Hashable, Sendable {
+struct LoginItem: Encodable, Identifiable, Hashable, Sendable {
     let name: String
     let path: String?
     let isEnabled: Bool

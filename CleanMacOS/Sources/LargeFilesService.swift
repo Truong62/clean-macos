@@ -1,6 +1,6 @@
 import Foundation
 
-struct LargeFile: Identifiable, Hashable, Sendable {
+struct LargeFile: Encodable, Identifiable, Hashable, Sendable {
     let id = UUID()
     let path: String
     let name: String

@@ -52,6 +52,21 @@ struct CLITerminal {
     return take(s, n / 2) + "…" + String(take(s.reversed(), (n - 1) / 2).reversed())
   }
 
+  func wrap(_ text: String) -> [String] {
+    var lines = [""]
+    var used = 0
+    for c in Self.safe(text) {
+      let n = Self.cells(c)
+      if used + n > width {
+        lines.append("")
+        used = 0
+      }
+      lines[lines.count - 1].append(c)
+      used += n
+    }
+    return lines
+  }
+
   func paint(_ text: String, _ code: String) -> String {
     color ? "\u{1b}[\(code)m\(text)\u{1b}[0m" : text
   }
@@ -89,6 +104,10 @@ struct CLITerminal {
       + Self.cut(name, width - n - 4 - Self.length(key + number))
   }
 
+  static func count(_ n: Int) -> String {
+    n == 1 ? "1 item" : "\(n) items"
+  }
+
   static let groups: [(CleanTier, String)] = [
     (.safe, "Safe to remove"), (.review, "Check first"), (.system, "Needs an administrator"),
     (.manual, "Keep or review in MacKit"),
@@ -99,11 +118,12 @@ struct CLITerminal {
     let largest = Double(max(1, report.items.map(\.bytes).max() ?? 1))
     for (tier, title) in Self.groups {
       let items = report.items.filter { $0.tier == tier }
+      if items.isEmpty && !report.items.isEmpty { continue }
       let total = report.totals[tier.rawValue]
       rows += [
         "",
         paint(
-          pair(title, "\(total?.size ?? "0 B"), \(items.count) items"),
+          pair(title, "\(total?.size ?? "0 B"), \(Self.count(items.count))"),
           tier == .review ? "1;33" : "1"),
       ]
       for item in items.prefix(limit) {

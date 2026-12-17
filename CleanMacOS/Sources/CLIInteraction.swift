@@ -76,7 +76,9 @@ extension CLITerminal {
       redraw = !key.isEmpty
       if !redraw { continue }
       switch picker.key(key, page: max(1, size.height - 12)) {
-      case .quit: return []
+      case .quit:
+        if key == "interrupt" { interrupted = SIGINT }
+        return []
       case .finish: return picker.picked.sorted()
       case .show(let i):
         let row = picker.rows[i]
@@ -93,6 +95,7 @@ extension CLITerminal {
 extension CleanCLI {
   static func menu(_ progress: CLIProgress) async throws -> Data {
     guard !CLIEnvironment.sandboxed else { throw CleanCLIError.sandbox }
+    if !AppViewModel.probeFullDiskAccess() { CLIEnvironment.retryWithAppPermission() }
     let entries = [
       ("Clean up junk", "Pick files to remove", "clean"),
       ("Find big files", "See what takes up space", "big"),
@@ -113,8 +116,9 @@ extension CleanCLI {
       guard let index = try CLITerminal.pick(menu).first, index < entries.count - 1 else { break }
       do {
         let request = try CLIRequest([entries[index].2], interactive: true)
-        let data = try await execute(request, progress: progress, readable: true)
+        let data = try await execute(request, progress: progress, readable: true, fromMenu: true)
         progress.finish()
+        if CLITerminal.interrupted != 0 { break }
         if data.isEmpty { continue }
         FileHandle.standardOutput.write(data)
       } catch {
@@ -131,12 +135,13 @@ extension CleanCLI {
 extension CLITerminal {
   func results(_ report: CleanReport, before: String?) -> String {
     var rows = [String]()
+    let total = report.deleted.count + report.movedToTrash.count + report.failed.count
     for (label, entries) in [
       ("Removed", report.deleted), ("Trash", report.movedToTrash), ("Skipped", report.failed),
     ] {
       for entry in entries {
         rows.append(
-          "\(rows.count+1)  " + label + "  " + (entry.name ?? entry.path) + "  "
+          "\(rows.count+1) of \(total)  " + label + "  " + (entry.name ?? entry.path) + "  "
             + (entry.error ?? entry.size))
       }
     }

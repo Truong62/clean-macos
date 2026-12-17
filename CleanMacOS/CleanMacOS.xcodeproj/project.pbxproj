@@ -144,6 +144,7 @@
 		9F72024AA2ED720156CED4D5 /* RecordingAudioTap.swift in Sources */ = {isa = PBXBuildFile; fileRef = 083B7F49A771C0F30BBB9E12 /* RecordingAudioTap.swift */; };
 		9FB7AC07F1831FD94F649E30 /* CleanMacOSApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = E7CB583C51545CB2D5649473 /* CleanMacOSApp.swift */; };
 		A06223AAEF976C8B1716B469 /* AirPlayRoutes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78576F86C21590198AAB175C /* AirPlayRoutes.swift */; };
+		A3B08883BCA7EDC78CDAC317 /* CLITools.swift in Sources */ = {isa = PBXBuildFile; fileRef = BADC3723D90A271268420210 /* CLITools.swift */; };
 		A426C3FEAE1E6F5E6D79CCE8 /* HomebrewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 912FC55847B80828F80DB991 /* HomebrewView.swift */; };
 		A49CEBFF79B035DD87E8D4E8 /* QuickPanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F684E06E50675208E64E76B /* QuickPanel.swift */; };
 		A49D847EBBE09D7F1A7D756A /* Mixer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FD43015CA24824A6A7ACEA1 /* Mixer.swift */; };
@@ -398,6 +399,7 @@
 		BA8A5B5DE0EA221B07EFB4D5 /* QuitApps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuitApps.swift; sourceTree = "<group>"; };
 		BA914672330DE65287B1056E /* MonitorProbe.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonitorProbe.swift; sourceTree = "<group>"; };
 		BAB1671A3563CB387E46F2D9 /* QuickControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickControls.swift; sourceTree = "<group>"; };
+		BADC3723D90A271268420210 /* CLITools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CLITools.swift; sourceTree = "<group>"; };
 		BC661B5A58FE8B57EF1C939C /* PermissionView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionView.swift; sourceTree = "<group>"; };
 		BC9509EDE1A09950B3BAFA76 /* SwitcherView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SwitcherView.swift; sourceTree = "<group>"; };
 		BCA21C6DF18A5F4914577A05 /* ClipboardHistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClipboardHistoryView.swift; sourceTree = "<group>"; };
@@ -546,6 +548,7 @@
 				874DF3A62FC907FC1F1CD424 /* CLIProgress.swift */,
 				7403E182AB28618130429839 /* CLIRequest.swift */,
 				443788E13ED36642C6482A94 /* CLITerminal.swift */,
+				BADC3723D90A271268420210 /* CLITools.swift */,
 				01ABD7E82EC548AB5FCE4A9B /* CommandBarController.swift */,
 				6E00CFBFB403482C522022E0 /* CommandBarExtras.swift */,
 				7A241930C466F283BF523E3A /* CommandBarLogic.swift */,
@@ -897,6 +900,7 @@
 				D7CA94CBE0A64FD0399B490B /* CLIProgress.swift in Sources */,
 				3596EE34979FBC6CEF22C707 /* CLIRequest.swift in Sources */,
 				21108902EFBF8013F6760B05 /* CLITerminal.swift in Sources */,
+				A3B08883BCA7EDC78CDAC317 /* CLITools.swift in Sources */,
 				9F29560DF3D0B963EF1F758E /* CameraPreview.swift in Sources */,
 				B26631B8E2D6E49168858F45 /* ChangingBinding.swift in Sources */,
 				B3936A40C23201D5D6F15377 /* CleanCLI.swift in Sources */,

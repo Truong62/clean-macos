@@ -28,6 +28,7 @@ final class CLIProgress: @unchecked Sendable {
     func begin(_ name: String, total: Int = 0) {
         guard terminal else { return }
         queue.sync {
+            if timer == nil { bytes = 0 }
             step = name
             count = 0
             self.total = total

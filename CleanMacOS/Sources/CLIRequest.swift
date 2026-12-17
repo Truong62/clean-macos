@@ -5,7 +5,7 @@ struct CLIProblem: LocalizedError {
   init(_ text: String) { errorDescription = text }
 }
 
-struct CLIRequest {
+struct CLIRequest: Equatable {
   static let guides = [
     "scan": [
       "Find items by size, kind or safety.", "scan --type caches --min 1GB",
@@ -18,13 +18,24 @@ struct CLIRequest {
     "open": ["Reveal an item in Finder.", "open k7f2m", "open ~/Library/Caches/Firefox"],
     "status": ["Check disk space and memory.", "status", "status --json"],
     "history": ["See recent changes.", "history", "history --limit 20"],
-    "processes": ["See what uses power or memory.", "processes", "processes --json"],
-    "stop": ["Preview stopping a task.", "stop --pid 123", "stop --pid 123 --yes"],
+    "processes": [
+      "See what uses power or memory.", "processes --sort memory", "processes --all --find Safari",
+    ],
+    "stop": ["Preview stopping a task.", "stop 123 456", "stop --port 3000"],
+    "big": ["Find large files.", "big ~/Downloads --min 500MB", "big --older 6m --limit 20"],
+    "apps": ["List installed apps.", "apps --sort name", "apps --sort used"],
+    "uninstall": [
+      "Check an app before moving it to the Trash.", "uninstall Firefox",
+      "uninstall 'Google Chrome'",
+    ],
+    "startup": ["Check what opens at login.", "startup off Slack", "startup on Slack --yes"],
+    "ports": ["See open ports.", "ports", "ports --json"],
     "help": ["See command examples.", "help scan", "help clean"],
   ]
   static let options = [
     "scan": "tier type min find sort limit all", "clean": "safe system path yes type min except",
-    "stop": "pid yes", "history": "limit",
+    "processes": "all sort find", "stop": "pid port yes", "big": "min older limit", "apps": "sort",
+    "startup": "yes", "history": "limit",
   ]
   var name: String
   var args = [String]()
@@ -33,6 +44,13 @@ struct CLIRequest {
   var yes: Bool { self["yes"] != nil }
   var limit: Int? { self["limit"].flatMap(Int.init) }
   var minimum: Int64? { self["min"].flatMap(Self.size) }
+
+  static func age(_ value: String, now: Date = .now) -> Date? {
+    guard let n = Int(value.dropLast()), n > 0, n <= 100000,
+      let unit = ["d": Calendar.Component.day, "m": .month, "y": .year][String(value.suffix(1))]
+    else { return nil }
+    return Calendar.current.date(byAdding: unit, value: -n, to: now)
+  }
 
   static func size(_ input: String) -> Int64? {
     let s = input.uppercased()
@@ -77,6 +95,9 @@ struct CLIRequest {
         args.append(word)
         continue
       }
+      if name == "clean" && word == "--review" {
+        throw CLIProblem("Choose review items one at a time by id, name or path.")
+      }
       guard choices.contains(word) else { throw Self.wrong(word, choices + ["--help"]) }
       let key = String(word.dropFirst(2))
       guard flags[key] == nil || ["path", "except", "pid"].contains(key) else {
@@ -93,7 +114,9 @@ struct CLIRequest {
     }
     let allowed = [
       "tier": CleanTier.allCases.map(\.rawValue), "type": ArtifactCategory.allCases.map(\.rawValue),
-      "sort": ["size", "name", "age"],
+      "sort": name == "apps"
+        ? ["size", "name", "used"]
+        : name == "processes" ? ["cpu", "memory", "age"] : ["size", "name", "age"],
     ]
     for (key, list) in allowed {
       if let value = self[key], !list.contains(value) { throw Self.wrong(value, list) }
@@ -110,7 +133,16 @@ struct CLIRequest {
       if let key = args.first, Self.guides[key] == nil {
         throw Self.wrong(key, Array(Self.guides.keys))
       }
-    case "show", "open": guard args.count == 1 else { throw invalid }
+    case "startup":
+      guard args.isEmpty && !yes || args.count == 2 && ["on", "off"].contains(args[0]) else {
+        throw invalid
+      }
+    case "big":
+      guard args.count <= 1, (limit ?? 1) <= Int(Int32.max) else { throw invalid }
+      if let age = self["older"], Self.age(age) == nil {
+        throw CLIProblem("Use an age like 30d, 6m or 1y.")
+      }
+    case "show", "open", "uninstall": guard args.count == 1 else { throw invalid }
     case "clean":
       args += flags["path"] ?? []
       let groups = ["safe", "system"].filter { self[$0] != nil }
@@ -121,6 +153,10 @@ struct CLIRequest {
       else { throw invalid }
     case "stop":
       args += flags["pid"] ?? []
+      if let port = self["port"] {
+        guard args.isEmpty, (1...65535).contains(Int(port) ?? 0) else { throw invalid }
+        return
+      }
       guard !args.isEmpty, args.allSatisfy({ (pid_t($0) ?? 0) > 1 }) else { throw invalid }
     default: guard args.isEmpty else { throw invalid }
     }

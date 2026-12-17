@@ -48,6 +48,8 @@ struct ProcessReport: Encodable {
         let concerns: [String]
         let canStop: Bool
         var folder: String?
+        var memoryBytes: Int64 = 0
+        var age: TimeInterval = 0
     }
 
     let memory: Memory
@@ -73,7 +75,7 @@ enum ProcessAudit {
     static let leftoverAge: TimeInterval = 86_400
     static let shells: Set<String> = ["zsh", "bash", "sh", "fish", "login", "tmux", "screen", "script", "ssh-agent"]
     static let tunnels: Set<String> = ["cloudflared", "ngrok", "localtunnel", "lt", "bore", "frpc"]
-    static let systemFolders = ["/System/", "/usr/libexec/", "/usr/sbin/", "/sbin/", "/bin/"]
+    static let systemFolders = ["/System/", "/usr/libexec/", "/usr/bin/", "/usr/sbin/", "/sbin/", "/bin/"]
     static let managedFolders = ["/System/", "/usr/", "/Library/", "/Applications/", "/sbin/", "/bin/"]
 
     static func items(from samples: [AuditedProcess], in context: ProcessContext, all: Bool = false) -> [ProcessReport.Item] {
@@ -85,7 +87,7 @@ enum ProcessAudit {
                 pid: sample.pid, name: sample.name, command: redacted(sample.command), memory: formatBytes(sample.memoryBytes),
                 runningFor: duration(sample.age), cpuPercent: sample.cpuPercent, concerns: concerns,
                 canStop: sample.user == context.user && sample.pid > 1 && !context.ownTree.contains(sample.pid)
-                    && !systemFolders.contains(where: sample.executable.hasPrefix))
+                    && !sample.executable.isEmpty && !systemFolders.contains(where: sample.executable.hasPrefix), memoryBytes: sample.memoryBytes, age: sample.age)
         }.sorted { ($0.cpuPercent, $0.concerns.count) > ($1.cpuPercent, $1.concerns.count) }
     }
 
@@ -132,12 +134,26 @@ enum ProcessAudit {
                                            pressure: "\(usage.pressure)", swap: swap), items: items)
     }
 
-    static func stop(_ pids: [pid_t], isConfirmed: Bool, progress: CLIProgress? = nil) async throws -> StopReport {
-        let samples = try samples()
-        let allowed = Set(items(from: samples, in: await context(samples)).filter(\.canStop).map(\.pid))
+    static func targets(_ pids: [pid_t], samples: [AuditedProcess], context: ProcessContext, byPort: Bool) throws -> [pid_t] {
+        let candidates = items(from: samples, in: context, all: true)
+        let allowed = Set(candidates.filter { $0.canStop && (byPort || !$0.concerns.isEmpty) }.map(\.pid))
         let refused = pids.filter { !allowed.contains($0) }
-        guard refused.isEmpty else { throw CleanCLIError.notStoppable(refused) }
+        guard !pids.isEmpty, refused.isEmpty else { throw CleanCLIError.notStoppable(refused) }
         let targets = tree(of: pids, in: samples)
+        let protected = Set(candidates.filter { !$0.canStop }.map(\.pid)).intersection(targets)
+        guard protected.isEmpty else { throw CleanCLIError.notStoppable(protected.sorted()) }
+        return targets
+    }
+
+    static func stop(_ pids: [pid_t], isConfirmed: Bool, progress: CLIProgress? = nil, port: Int? = nil) async throws -> StopReport {
+        let samples = try samples()
+        let context = await context(samples)
+        var roots = pids
+        if let port {
+            roots = await PortsService().list().filter { $0.port == port }.map(\.pid)
+            guard !roots.isEmpty else { throw CLIProblem("No program is listening on port \(port).") }
+        }
+        let targets = try targets(roots, samples: samples, context: context, byPort: port != nil)
         let names = Dictionary(samples.map { ($0.pid, $0.name) }, uniquingKeysWith: { first, _ in first })
         let entry = { (pid: pid_t, error: String?) in StopReport.Entry(pid: pid, name: names[pid] ?? "", error: error) }
         guard isConfirmed else { return StopReport(date: .now, isDryRun: true, stopped: targets.map { entry($0, nil) }, failed: []) }
@@ -206,7 +222,7 @@ enum ProcessAudit {
         return folders
     }
 
-    private static func folders(of pids: [pid_t]) -> [pid_t: String] {
+    static func folders(of pids: [pid_t]) -> [pid_t: String] {
         guard !pids.isEmpty else { return [:] }
         let list = pids.map(String.init).joined(separator: ",")
         return parseFolders(CommandRunner.run("/usr/sbin/lsof", ["-w", "-a", "-p", list, "-d", "cwd", "-Fpn"]).output)

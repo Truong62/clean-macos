@@ -1,14 +1,15 @@
 import AppKit
 
 extension CleanCLI {
-  static func execute(_ r: CLIRequest, progress: CLIProgress, readable: Bool) async throws -> Data {
+  static func execute(
+    _ r: CLIRequest, progress: CLIProgress, readable: Bool, fromMenu: Bool = false
+  ) async throws -> Data {
     let term = CLITerminal.current
     func output(_ value: some Encodable, _ text: @autoclosure () -> String) throws -> Data {
       if readable { return Data(text().utf8) }
       return try encode(value, pretty: true)
     }
     if r.name == "help" { return try output(["help": r.help], r.help) }
-    guard !CLIEnvironment.sandboxed else { throw CleanCLIError.sandbox }
     let disk = ScannerService().getDiskInfo()
     switch r.name {
     case "status":
@@ -34,19 +35,14 @@ extension CleanCLI {
           "Full Disk Access  " + fields["fullDiskAccess"]!,
         ]).joined(separator: "\n"))
     case "history":
-      let entries = CleanHistory.recent(limit: r.limit ?? (readable ? 5 : Int.max), names: true)
-      return try output(["items": entries], term.lines(["History"] + entries))
-    case "processes":
-      progress.begin("Checking processes")
-      let report = try await ProcessAudit.report()
+      let entries = CleanHistory.recent(limit: r.limit ?? Int.max, names: true)
       return try output(
-        report, term.lines(CommandOutput.processes(report).components(separatedBy: "\n")))
-    case "stop":
-      let report = try await ProcessAudit.stop(
-        r.args.compactMap(pid_t.init), isConfirmed: r.yes, progress: progress)
-      if r.yes { record(report) }
-      return try output(
-        report, term.lines(CommandOutput.stop(report).components(separatedBy: "\n")))
+        ["items": entries],
+        term.list(
+          "History", entries, more: r.limit == nil ? "mackit history --limit \(entries.count)" : nil
+        ))
+    case "processes", "stop", "ports", "startup", "apps":
+      return try await tools(r, progress: progress, readable: readable, fromMenu: fromMenu)
     case "show" where r.args[0].allSatisfy(\.isNumber):
       guard let pid = pid_t(r.args[0]),
         let item = try await ProcessAudit.report(all: true).items.first(where: { $0.pid == pid }),
@@ -55,15 +51,18 @@ extension CleanCLI {
       let ports = await PortsService().list().filter { $0.pid == pid }.map(\.port)
       struct Info: Encodable {
         let process: ProcessReport.Item
+        let description: String
         let parent: String
         let ports: [Int]
       }
       let info = Info(
-        process: item, parent: "\(detail.parentName) (\(detail.parentPID))", ports: ports)
+        process: item,
+        description: item.folder.map { item.name + " is running in " + $0 } ?? item.command,
+        parent: "\(detail.parentName) (\(detail.parentPID))", ports: ports)
       return try output(
         info,
         term.lines([
-          item.name, item.command, item.folder ?? "Folder unknown", item.runningFor,
+          info.description, item.command, item.folder ?? "Folder unknown", item.runningFor,
           "CPU \(item.cpuPercent)%  " + item.memory,
           "Parent " + info.parent, "Ports \(ports)", item.concerns.joined(separator: ", "),
           item.canStop ? "Can be stopped" : "Cannot be stopped",
@@ -73,6 +72,9 @@ extension CleanCLI {
     if !AppViewModel.probeFullDiskAccess() {
       CLIEnvironment.retryWithAppPermission()
       throw CleanCLIError.noDiskAccess
+    }
+    if ["big", "uninstall"].contains(r.name) {
+      return try await tools(r, progress: progress, readable: readable, fromMenu: fromMenu)
     }
     var inventory = [CleanItem]()
     let scan: ScanReport
@@ -84,7 +86,7 @@ extension CleanCLI {
       progress.begin("Looking for junk")
       inventory = try await CleanInventory.load(progress: progress)
       scan = ScanReport(items: inventory, diskFree: disk?.freeStr)
-      if r.name != "clean" { try scan.save() }
+      if r.name != "clean" || r.flags.isEmpty && r.args.isEmpty { try scan.save() }
     }
     if r.name == "show" || r.name == "open" {
       let item = try scan.resolve(r.args[0])
@@ -100,8 +102,11 @@ extension CleanCLI {
       }
       let command = scan.command(item)
       let details = Details(item: item, effect: item.effect, biggest: item.inside, remove: command)
-      return try output(details, term.lines(item.details(details.biggest, command: command)))
+      return try output(
+        details,
+        item.details(details.biggest, command: command).flatMap(term.wrap).joined(separator: "\n"))
     }
+    guard r.name == "scan" || r.name == "clean" else { throw CleanCLIError.usage }
     let rows = try scan.filtered(r)
     if r.name == "scan" {
       let report = ScanReport(rows: Array(rows.prefix(r.limit ?? Int.max)), diskFree: scan.diskFree)
@@ -127,14 +132,30 @@ extension CleanCLI {
       let result = remove(ids.map { inventory[$0] }, confirmed: true, progress: progress)
       return Data(term.results(result, before: disk?.freeStr).utf8)
     }
-    let paths: Set<String>
+    let chosen: [CleanItem]
     if !r.args.isEmpty {
-      paths = try Set(r.args.map { try scan.resolve($0).path })
+      let paths = try r.args.map { try scan.resolve($0).path }
+      chosen = try CleanAgent.choose(.paths(paths), from: inventory)
     } else {
-      paths = Set(rows.filter { $0.tier == (r["safe"] != nil ? .safe : .system) }.map(\.path))
+      let tier: CleanTier = r["safe"] != nil ? .safe : .system
+      let paths = Set(rows.map(\.path))
+      chosen = inventory.filter { $0.verdict.tier == tier && paths.contains($0.artifact.path) }
     }
-    let chosen = try CleanAgent.choose(.paths(Array(paths)), from: inventory)
+    if r.yes, !r.args.isEmpty, let previous = ScanReport.last(),
+      (0..<600).contains(-previous.date.timeIntervalSinceNow)
+    {
+      for key in r.args {
+        do {
+          let old = try previous.resolve(key)
+          let current = try scan.resolve(key)
+          if old.path != current.path || old.tier != current.tier {
+            throw CLIProblem("This item changed. Scan again before removing it. " + current.reason)
+          }
+        } catch CleanCLIError.notInScan { continue }
+      }
+    }
     let report = remove(chosen, confirmed: r.yes, progress: progress)
+    if r.yes { return try output(report, term.results(report, before: disk?.freeStr)) }
     return try output(report, term.lines(CommandOutput.clean(report).components(separatedBy: "\n")))
   }
 

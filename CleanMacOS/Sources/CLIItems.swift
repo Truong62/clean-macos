@@ -25,7 +25,9 @@ extension ScanReport.Item {
       a.name.contains(".") && a.category == .caches
       ? NSWorkspace.shared.urlForApplication(withBundleIdentifier: a.name)?.deletingPathExtension()
         .lastPathComponent : nil
-    owner = app ?? folder
+    owner =
+      app
+      ?? (["Caches", ".cache", "C"].contains(folder) || !item.members.isEmpty ? a.name : folder)
     let generic =
       CleanPolicy.selfRebuildingFolders.contains(a.name) || CleanPolicy.cacheNames.contains(a.name)
       || ["build", "dist", "target", "Small items"].contains(a.name)
@@ -36,7 +38,7 @@ extension ScanReport.Item {
     tier = item.verdict.tier
     description = a.description
     command = a.reclaim.commandString
-    changed = Self.date(path)
+    changed = Self.date(path) ?? item.members.compactMap { Self.date($0.path) }.max()
     members = item.members.map { Part(path: $0.path, bytes: $0.size) }
   }
 
@@ -71,7 +73,9 @@ extension ScanReport.Item {
 
   func details(_ children: [Part], command: String?) -> [String] {
     [
-      name + "  " + size, description, reason, path, "Belongs to " + owner,
+      name + "  " + size, description,
+      (CLITerminal.groups.first { $0.0 == tier }?.1 ?? "") + "  " + reason, path,
+      "Belongs to " + owner,
       "Last changed " + (changed?.formatted() ?? "unknown"), effect, command ?? "",
     ] + children.map { formatBytes($0.bytes) + "  " + ($0.path as NSString).lastPathComponent }
   }
@@ -151,6 +155,11 @@ extension CleanInventory {
           || verdict.tier != item.verdict.tier && item.verdict.tier != .review
         {
           reason = verdict.reason
+        }
+        if let link = a.versionLink,
+          !URL(fileURLWithPath: link).resolvingSymlinksInPath().path.hasPrefix(a.path + "/")
+        {
+          reason = "The version changed"
         }
         if facts.isOpen || facts.hasSocket { reason = "Still in use" }
         if facts.isUnreadable { reason = "Could not check all files" }

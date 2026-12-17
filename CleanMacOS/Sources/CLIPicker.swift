@@ -1,7 +1,7 @@
 import Foundation
 
 struct CLIPicker {
-  struct Row {
+  struct Row: Encodable {
     let name: String
     var path = ""
     var reason = ""
@@ -153,25 +153,31 @@ struct CLIPicker {
           lines.append("macOS will ask for a password.")
         }
       }
-      lines += selected.prefix(max(0, t.height - 10)).map { cut("  " + rows[$0].name) }
+      lines += selected.prefix(max(0, t.height - 10)).map {
+        cut(
+          (action == "Stop" ? "  " : rows[$0].tier == .review ? "Trash  " : "Delete  ")
+            + rows[$0].name)
+      }
       return lines + [
         "", total(selected), "", accept ? "  Go back" : "> Go back",
         (accept ? "> " : "  ") + action, "Enter to choose   y to confirm   esc to go back",
       ]
     }
     if !details.isEmpty {
-      return details.dropFirst(offset).prefix(max(1, t.height - 2)).map(cut) + [
+      return details.dropFirst(offset).flatMap(t.wrap).prefix(max(1, t.height - 2)) + [
         "← back   ↑↓ scroll   o Finder"
       ]
     }
     var lines = [t.paint(t.pair(title, header), "1")]
     let list = visible
     if menu {
-      for (i, id) in list.enumerated() {
-        let row = rows[id]
+      let first = max(0, index - t.height + 3)
+      for i in first..<min(list.count, first + t.height - 2) {
+        let row = rows[list[i]]
+        let name = CLITerminal.cut(row.name, t.width - 4)
         lines.append(
-          (i == index ? "> " : "  ") + cut(row.name) + "  "
-            + t.paint(CLITerminal.cut(row.reason, t.width - 4 - CLITerminal.length(row.name)), "2"))
+          (i == index ? "> " : "  ") + name + "  "
+            + t.paint(CLITerminal.cut(row.reason, t.width - 4 - CLITerminal.length(name)), "2"))
       }
       return lines + [searching ? cut("Find " + query) : "↑↓ move   enter choose   q quit"]
     }
@@ -195,7 +201,7 @@ struct CLIPicker {
           action == "Stop" ? "" : formatBytes(group.reduce(0) { $0 + rows[$1].bytes }) + ", "
         body.append(
           t.paint(
-            t.pair(label, amount + "\(group.count) items"), row.tier == .review ? "1;33" : "1"))
+            t.pair(label, amount + CLITerminal.count(group.count)), row.tier == .review ? "1;33" : "1"))
       }
       let prefix = (index == i ? "> " : "  ") + (picked.contains(id) ? "[x]" : "[ ]")
       let line =
@@ -208,7 +214,13 @@ struct CLIPicker {
     lines += body
     if !list.isEmpty {
       let row = rows[list[index]]
-      lines += [t.paint(cut(row.reason), "2"), cut(row.path)]
+      lines.append(t.paint(cut(row.reason), "2"))
+      let path = t.wrap(row.path)
+      if path.count <= t.height - lines.count - 3 {
+        lines += path
+      } else {
+        lines.append(cut(row.path))
+      }
     } else {
       lines.append("No matching items")
     }
