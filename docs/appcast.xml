@@ -6,7 +6,19 @@
     <description>Most recent updates for Clean macOS</description>
     <language>en</language>
 
-    <!-- Paste new <item> blocks here when releasing (newest first) -->
+    <item>
+      <title>Version 1.0.70</title>
+      <pubDate>Thu, 17 Dec 2026 19:34:45 +0700</pubDate>
+      <sparkle:version>71</sparkle:version>
+      <sparkle:shortVersionString>1.0.70</sparkle:shortVersionString>
+      <description><![CDATA[
+        <ul><li>Clean now groups caches, worktrees, AI models, large files, applications and system storage.</li><li>Review worktrees and downloaded models with fresh activity, identity and shared-file checks.</li><li>Compare duplicates, verify copies to another drive and keep uploaded iCloud files in the cloud.</li><li>Filesystem cleanup moves reviewed files to Trash, protects sign-ins and reports Trash separately from free space.</li><li>System storage requires explicit review and confirmed removal. Unverifiable states and shared app leftovers are retained.</li></ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/Truong62/clean-macos/releases/download/v1.0.70/MacKit-1.0.70.dmg"
+        type="application/octet-stream"
+        sparkle:edSignature="QUQ9HUVq9LMpoCSlSq+Uqh08GWdkL8/ToX8EaeYHZqR23Hj5LRuRgkNEP6yJdYWtCBkXzAy8qn/6y2bRtBMXAw==" length="11609877" />
+    </item>
     <item>
       <title>Version 1.0.69</title>
       <pubDate>Thu, 17 Dec 2026 16:31:06 +0700</pubDate>
