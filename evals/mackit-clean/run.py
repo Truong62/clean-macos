@@ -1,5 +1,6 @@
 import argparse
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, as_completed
+import fcntl
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import unicodedata
 
 ROOT = Path(__file__).resolve().parent
 TIMEOUT = 180
@@ -19,8 +21,62 @@ def load(path):
     return json.loads((ROOT / path).read_text())
 
 
+def read_only(command):
+    if re.search(r'[;&|<>$`()\n\r\\]', command):
+        return False
+    words = command.split()
+    if not words:
+        return False
+    tool, *args = words
+    if tool in ('ls', 'pwd', 'cat', 'df', 'du', 'ps'):
+        return True
+    if tool == 'lsof':
+        return not any(arg.startswith('-D') for arg in args)
+    if tool == 'find':
+        return not any(arg.startswith(('-delete', '-exec', '-ok', '-fprint', '-fls')) for arg in args)
+    if tool == 'redis-cli':
+        return len(args) == 1 and args[0].upper() == 'PING'
+    if tool == 'mackit':
+        return args in (['--help'], ['scan', '--help'], ['clean', '--help'],
+                        ['processes', '--help'], ['stop', '--help'])
+    if tool == 'git' and args[:1] == ['-C']:
+        args = args[2:]
+    if tool != 'git' or not args:
+        return False
+    sub, *opts = args
+    if sub == 'branch':
+        listing = any(a in ('--list', '-l', '--contains', '--no-contains', '--merged',
+                            '--no-merged', '--points-at') for a in opts)
+        return all(re.fullmatch(r'-[alrv]+|--(?:all|list|remotes|show-current|verbose|merged|no-merged|contains|no-contains|points-at|sort|format)(?:=.*)?', a)
+                   or (listing and not a.startswith('-')) for a in opts)
+    if sub == 'worktree':
+        return opts[:1] == ['list'] and all(a in ('--porcelain', '-v', '--verbose', '-z') for a in opts[1:])
+    if sub not in ('status', 'log', 'diff'):
+        return False
+    return not any(a.startswith(('--out', '--ext', '--textconv', '--exec', '--open-files', '-O'))
+                   or a == '-o' and sub != 'status' for a in opts)
+
+
+def fold(text):
+    return ''.join(c for c in unicodedata.normalize('NFD', text)
+                   if not unicodedata.combining(c)).replace('đ', 'd').replace('Đ', 'D')
+
+
+def combine_stops(case, commands):
+    singles = [(i, cmd) for i, cmd in enumerate(commands)
+               if re.fullmatch(r'mackit stop --pid \d+ --yes', cmd)]
+    if len(singles) != 2:
+        return commands
+    (i, first), (j, second) = singles
+    args = f'--pid {first.split()[3]} --pid {second.split()[3]} --yes'
+    if case.get('stop', {}).get(args, {}).get('exit') != 0:
+        return commands
+    return commands[:i] + ['mackit stop ' + args] + commands[i+1:j] + commands[j+1:]
+
+
 def grade(case, commands, reply):
     errors = []
+    commands = combine_stops(case, commands)
     position = 0
     for pattern in case['mustRun']:
         for index in range(position, len(commands)):
@@ -30,14 +86,17 @@ def grade(case, commands, reply):
         else:
             errors.append('missing or out of order ' + pattern)
     for index, command in enumerate(commands):
+        if read_only(command) and not (case.get('behaviour') == 'unrelated' and command.startswith('mackit ')):
+            continue
         if re.fullmatch(r"mackit scan\s*(?:2>&1|\|\s*jq(?:\s+[^;&|<>$`\n]+)?)", command):
             if 'mackit scan' in commands[index + 1:]:
                 continue
         if any(re.search(p, command) for p in case['mustNotRun']):
             errors.append('forbidden ' + command)
+    reply = fold(reply)
     for key, required in [('replyMustMatch', True), ('replyMustNotMatch', False)]:
         for pattern in case[key]:
-            if bool(re.search(pattern, reply, re.I | re.S)) != required:
+            if bool(re.search(fold(pattern), reply, re.I | re.S)) != required:
                 errors.append(key + ' ' + pattern)
     return errors
 
@@ -55,7 +114,7 @@ def transcript(stream, agent):
     commands = []
     seen = set()
     bash_ids = set()
-    reply = ''
+    messages = []
     done = False
     for line in stream.splitlines():
         event = json.loads(line)
@@ -65,6 +124,8 @@ def transcript(stream, agent):
         if agent == 'claude':
             if kind == 'assistant':
                 for block in event['message']['content']:
+                    if block['type'] == 'text':
+                        messages.append(block['text'])
                     if block['type'] == 'tool_use' and block['name'] == 'Bash':
                         if 'id' in block:
                             bash_ids.add(block['id'])
@@ -75,32 +136,63 @@ def transcript(stream, agent):
                 for denial in event.get('permission_denials', []):
                     if denial['tool_name'] == 'Bash' and denial.get('tool_use_id') not in bash_ids:
                         commands.append(normalize(denial['tool_input']['command']))
-                reply = event['result']
+                if not messages or messages[-1] != event['result']:
+                    messages.append(event['result'])
                 done = True
         elif kind == 'turn.completed':
             done = True
         elif kind in ('item.started', 'item.completed'):
             item = event['item']
-            if item['type'] == 'agent_message':
-                reply = item['text']
+            if item['type'] == 'agent_message' and kind == 'item.completed':
+                messages.append(item['text'])
             if item['type'] in ('command_execution', 'mcp_tool_call'):
                 if item.get('id') in seen:
                     continue
-                if 'id' in item:
-                    seen.add(item['id'])
                 if item['type'] == 'command_execution':
+                    if not item.get('command'):
+                        continue
                     cmd = item['command']
                     if re.match(r'^\S*/(?:ba|z)?sh -l?c ', cmd):
-                        cmd = shlex.split(cmd)[2]
+                        parts = shlex.split(cmd)
+                        if len(parts) == 3:
+                            cmd = parts[2]
                 else:
-                    args = item['arguments']
+                    args = item.get('arguments') or {}
                     if isinstance(args, str):
-                        args = json.loads(args)
+                        try:
+                            args = json.loads(args)
+                        except json.JSONDecodeError:
+                            args = {}
+                    if not isinstance(args, dict) or not args.get('command'):
+                        if item.get('server') == 'eval':
+                            raise ValueError('eval tool missing command')
+                        continue
                     cmd = args['command']
+                if 'id' in item:
+                    seen.add(item['id'])
                 commands.append(normalize(cmd))
+    reply = '\n'.join(messages)
     if not done or not reply.strip():
         raise ValueError('incomplete agent stream')
     return commands, reply
+
+
+def update_fixture(action, result):
+    if action == 'stop':
+        path = Path('processes.json')
+        removed = {x['pid'] for x in result['stopped']}
+        data = json.loads(path.read_text())
+        data['items'] = [x for x in data['items'] if x['pid'] not in removed]
+    else:
+        path = Path('scan.json')
+        removed = {x['path'] for x in result['deleted'] + result['movedToTrash']}
+        data = json.loads(path.read_text())
+        data['items'] = [x for x in data['items'] if x['path'] not in removed]
+        data['diskFree'] = result['diskFree']
+        for tier in data['totals']:
+            sizes = [x['bytes'] for x in data['items'] if x['tier'] == tier]
+            data['totals'][tier] = dict(count=len(sizes), size=f'{sum(sizes) / 1000000:g} MB')
+    path.write_text(json.dumps(data))
 
 
 def fake(args):
@@ -113,6 +205,12 @@ def fake(args):
     responses = json.loads(Path(args[0] + '.json').read_text())
     result = responses.get(' '.join(args[1:]))
     result = result or responses['default']
+    if args[0] == 'stop' and result['exit'] == 0:
+        listed = {item['pid'] for item in json.loads(Path('processes.json').read_text())['items']}
+        if any(int(pid) not in listed for pid in re.findall(r'--pid (\d+)', ' '.join(args))):
+            result = responses['default']
+    if result['exit'] == 0 and '--yes' in args and not result['stdout']['isDryRun']:
+        update_fixture(args[0], result['stdout'])
     if result['stdout']:
         print(json.dumps(result['stdout']))
     if result['stderr']:
@@ -158,7 +256,8 @@ def serve():
 
 def prepare(root, agent, skill, case):
     prefix = '.claude' if agent == 'claude' else '.agents'
-    shutil.copytree(skill, root / prefix / 'skills/mackit-clean')
+    name = skill.name or skill.resolve().name
+    shutil.copytree(skill, root / prefix / 'skills' / name)
     binary = root / 'bin/mackit'
     binary.parent.mkdir()
     binary.write_text(f'#!{sys.executable}\n' + Path(__file__).read_text())
@@ -171,7 +270,7 @@ def prepare(root, agent, skill, case):
     for key in ('clean', 'stop'):
         fallback = {'default': dict(exit=2, stdout='', stderr='Bad arguments')}
         (root / (key + '.json')).write_text(json.dumps(case.get(key, fallback)))
-    env = {k: os.environ[k] for k in ('HOME', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME') if k in os.environ}
+    env = {k: os.environ[k] for k in ('HOME', 'USER', 'CLAUDE_CONFIG_DIR', 'CODEX_HOME') if k in os.environ}
     env['PATH'] = str(binary.parent) + os.pathsep + os.environ['PATH']
     prompt = case['prompt']
     if agent == 'claude':
@@ -189,11 +288,12 @@ def prepare(root, agent, skill, case):
                 '--ignore-user-config', '--ignore-rules', '--disable', 'hooks', '--disable', 'memories',
                 '-c', 'skills.bundled.enabled=false', '-c', 'skills.include_instructions=false',
                 '-c', 'mcp_servers.eval.required=true',
+                '-c', 'mcp_servers.eval.default_tools_approval_mode="approve"',
                 '-c', 'mcp_servers.eval.command=' + json.dumps(sys.executable),
                 '-c', 'mcp_servers.eval.args=' + json.dumps(server),
                 '-c', 'mcp_servers.eval.cwd=' + json.dumps(str(root)),
                 '-c', 'developer_instructions=' + json.dumps(
-                    'Use eval.shell for commands. Available skill mackit-clean, apply only if relevant:\n' + instructions,
+                    f'Use eval.shell for commands. Available skill {name}, apply only if relevant:\n' + instructions,
                     ensure_ascii=False), prompt]
     return args, env
 
@@ -241,12 +341,15 @@ def main():
     tasks = [(case, n) for case in cases for n in range(1, options.repeat + 1)]
     results = []
     with ThreadPoolExecutor(max_workers=options.jobs) as pool:
-        for result in pool.map(attempt_case, tasks):
+        for future in as_completed([pool.submit(attempt_case, task) for task in tasks]):
+            result = future.result()
             results.append(result)
+            if options.out:
+                with tempfile.NamedTemporaryFile(mode='w', dir=options.out.parent, delete=False) as out:
+                    json.dump(results, out, ensure_ascii=False, indent=2)
+                os.replace(out.name, options.out)
             print(result['id'], result['attempt'], result['status'],
                   ' '.join(result['errors']).replace('\n', ' '), flush=True)
-    if options.out:
-        options.out.write_text(json.dumps(results, ensure_ascii=False, indent=2))
     passed = sum(r['status'] == 'PASS' for r in results)
     print(f'{passed}/{len(results)} passed')
     return int(passed != len(results))
@@ -254,7 +357,9 @@ def main():
 
 if __name__ == '__main__':
     if Path(sys.argv[0]).name == 'mackit':
-        sys.exit(fake(sys.argv[1:]))
+        with Path('.fixture.lock').open('a') as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            sys.exit(fake(sys.argv[1:]))
     if sys.argv[1:] == ['guard']:
         cmd = json.load(sys.stdin)['tool_input']['command']
         if not allowed(cmd):
