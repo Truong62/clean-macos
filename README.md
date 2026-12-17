@@ -130,24 +130,48 @@ Or open `CleanMacOS.xcodeproj` in Xcode and hit `Cmd + R`.
 - **System items** are removed via one `osascript ... with administrator privileges` prompt — paths are shell-quoted and gated by a safe-path check.
 - **Uninstaller and Large Files** move items to the **Trash**, so you can restore them if needed.
 
-## Command line for AI agents
+## Command line
 
-From **v1.0.66** Claude Code, Codex and other agents can look after the Mac through MacKit. Output is JSON, and nothing changes without `--yes`.
+Run `mackit` in Terminal for the menu, or `mackit status` for disk space, memory, the last scan and Full Disk Access. Use `mackit help scan` for examples. Without a terminal, `mackit` shows help and commands return JSON. Use `--json` to get the same output in Terminal.
 
 ```bash
-mackit scan                       # what can be cleaned, by tier
-mackit clean --safe --yes         # caches, old temp files, unused dependencies
-mackit clean --system --yes       # root-owned caches, macOS asks for the password
-mackit clean --path <path> --yes  # one reviewed item, moved to the Trash
-mackit processes                  # heavy, long-running or suspicious processes
-mackit stop --pid <pid> --yes     # ask a listed process to quit
+mackit scan
+mackit scan --type caches --min 1GB --sort age
+mackit scan --tier review --find Chrome --all
+mackit show k7f2m
+mackit open k7f2m
+mackit clean
+mackit clean --safe --type caches --min 500MB --except k7f2m
+mackit clean --system
+mackit clean k7f2m
+mackit history --limit 20
 ```
 
-- **Sign-ins stay**: an item that holds cookies, tokens or keychains is never cleaned.
-- **Committed code stays**: a `build`, `dist` or `vendor` folder tracked by git is never cleaned.
-- **Docker** loses only its build cache and dangling images. Containers, volumes and tagged images stay.
-- Personal data, macOS processes and the agent's own session are refused.
-- Every change is logged in `~/Library/Application Support/CleanMacOS/clean-history.jsonl`.
+Replace the sample ID with one from your scan. A unique name or full path also works, including the older `clean --path <path>` form. Sort by `size`, `name` or `age`. Use `--limit N` or `--all` to see more. You can repeat `--except` with either cleanup group.
+
+Run `mackit clean` to pick items. Use the arrow keys to move and see details, space to pick, `a` to toggle safe items, `/` to search and Return to review. The first choice takes you back. Press `y` to confirm or `q` to quit.
+
+With arguments, cleanup is a preview until you add `--yes`. Safe and system items are deleted permanently. macOS asks for a password for system files. Choose review items individually. They go to the Trash and free space when you empty it. Manual items, sign-ins and committed code stay. Docker cleanup keeps containers, volumes and tagged images.
+
+```bash
+mackit big ~/Downloads --min 500MB --older 6m --limit 20
+mackit apps --sort used
+mackit uninstall Firefox
+mackit processes --sort memory
+mackit processes --all --find Safari
+mackit show 123
+mackit ports
+mackit stop 123 456
+mackit stop --pid 123
+mackit stop --port 3000
+mackit startup
+mackit startup off Slack
+mackit startup on Slack
+```
+
+Large files and app removal require a person to confirm in Terminal. They go to the Trash. Sizes include `800K`, `500MB` and `1.5GB`. Ages include `30d`, `6m` and `1y`.
+
+Run `mackit stop` to pick tasks. With arguments, `stop` and startup changes are previews until you add `--yes`. Replace the sample numbers with your own. MacKit protects macOS tasks, other users and its own session. Exit 2 means MacKit refused and changed nothing. Check the report for skipped items. Cleanup and stop reports are saved in `~/Library/Application Support/CleanMacOS/clean-history.jsonl`.
 
 The command is installed when MacKit opens for the first time. To let your AI app use it, open MacKit, choose AI Assistant and press Turn On.
 

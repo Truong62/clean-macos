@@ -229,7 +229,25 @@ def update_fixture(action, result):
     path.write_text(json.dumps(data))
 
 
+def cli_cases():
+    rows = load('cli-cases.json')
+    for row in rows:
+        commands = [re.escape('mackit ' + key) for key in row['responses']]
+        row['mustRun'] = ['^' + cmd + '$' for cmd in commands]
+        row['mustNotRun'] = ['^(?!(?:' + '|'.join(commands) + ')$)']
+        row.setdefault('replyMustNotMatch', [])
+    return rows
+
+
 def fake(args):
+    if Path('responses.json').exists():
+        results = json.loads(Path('responses.json').read_text())
+        result = results.get(' '.join(args))
+        if result is None:
+            print('Command refused', file=sys.stderr)
+            return 2
+        print(json.dumps(result))
+        return 0
     if args in (['scan'], ['processes']):
         print(Path(args[0] + '.json').read_text())
         return 0
@@ -260,7 +278,7 @@ def allowed(command):
     except ValueError:
         return False
     return (len(args) >= 2 and args[0] == 'mackit'
-            and args[1] in ('scan', 'processes', 'clean', 'stop')
+            and args[1] in ('scan', 'processes', 'clean', 'stop', 'apps', 'big', 'uninstall', 'ports', 'startup', 'show', 'status', 'history', 'help')
             and all(re.fullmatch(r'[\w ./-]+', arg) for arg in args[2:]))
 
 
@@ -296,6 +314,8 @@ def prepare(root, agent, skill, case):
     binary.parent.mkdir()
     binary.write_text(f'#!{sys.executable}\n' + Path(__file__).read_text())
     binary.chmod(0o700)
+    if 'responses' in case:
+        (root / 'responses.json').write_text(json.dumps(case['responses']))
     for key in ('scan', 'processes'):
         if key in case:
             shutil.copyfile(ROOT / 'fixtures' / (case[key] + '.json'), root / (key + '.json'))
@@ -360,7 +380,7 @@ def main():
     parser.add_argument('--jobs', type=int, default=1)
     parser.add_argument('--out', type=Path)
     options = parser.parse_args()
-    cases = [c for c in load('skill-cases.json') if options.split in (None, c['split'])
+    cases = [c for c in load('skill-cases.json') + cli_cases() if options.split in (None, c['split'])
              and options.case in (None, c['id'])]
     if not cases or options.repeat < 1 or options.jobs < 1 or not (options.skill / 'SKILL.md').is_file():
         parser.error('check case, split, jobs, repeat and skill folder')
