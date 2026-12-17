@@ -16,7 +16,7 @@ extension CleanCLI {
       let memory = ProcessService().memoryUsage()
       let heavy = try ProcessAudit.samples().max { $0.memoryBytes < $1.memoryBytes }
       let junk = last?.items.filter { $0.tier != CleanTier.manual }.map(\.bytes).reduce(Int64(0), +)
-      let fields: [String:String] = [
+      let fields: [String: String] = [
         "diskUsed": disk?.usedStr ?? "unknown", "diskFree": disk?.freeStr ?? "unknown",
         "memory": formatBytes(Int64(memory.usedBytes)) + " of "
           + formatBytes(Int64(memory.totalBytes)),
@@ -107,6 +107,25 @@ extension CleanCLI {
       let report = ScanReport(rows: Array(rows.prefix(r.limit ?? Int.max)), diskFree: scan.diskFree)
       return try output(
         report, term.scan(report, limit: r["all"] != nil || r.limit != nil ? Int.max : 5))
+    }
+    if r.flags.isEmpty && r.args.isEmpty {
+      progress.finish()
+      guard term.interactive else { return Data(term.scan(scan).utf8) }
+      let picker = CLIPicker(
+        "Pick what to remove",
+        rows.map {
+          .init(
+            name: $0.name, path: $0.path, reason: $0.reason, bytes: $0.bytes, tier: $0.tier,
+            type: $0.type)
+        }, header: disk.map { $0.freeStr + " free of " + $0.totalStr } ?? "")
+      let ids = try CLITerminal.pick(
+        picker,
+        details: { i in
+          rows[i].details(rows[i].inside, command: scan.command(rows[i]))
+        }, open: { try reveal(rows[$0]) })
+      if ids.isEmpty { return Data() }
+      let result = remove(ids.map { inventory[$0] }, confirmed: true, progress: progress)
+      return Data(term.results(result, before: disk?.freeStr).utf8)
     }
     let paths: Set<String>
     if !r.args.isEmpty {

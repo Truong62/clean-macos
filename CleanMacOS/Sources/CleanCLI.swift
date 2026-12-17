@@ -162,8 +162,13 @@ enum CleanCLI {
         Task.detached {
             do {
                 let input = arguments.filter { $0 != "--json" }
-                let request = try CLIRequest(input)
-                let output = try await execute(request, progress: progress, readable: readable)
+                let output: Data
+                if input.isEmpty && readable && CLITerminal.current.interactive {
+                    output = try await menu(progress)
+                } else {
+                    let request = try CLIRequest(input, interactive: readable)
+                    output = try await execute(request, progress: progress, readable: readable)
+                }
                 progress.finish()
                 FileHandle.standardOutput.write(output + Data("\n".utf8))
                 exit(0)

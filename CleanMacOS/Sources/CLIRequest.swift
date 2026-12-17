@@ -61,7 +61,7 @@ struct CLIRequest {
     return CLIProblem("Unknown \(word). Did you mean \(match)?")
   }
 
-  init(_ input: [String]) throws {
+  init(_ input: [String], interactive: Bool = false) throws {
     var words = input[...]
     name = words.popFirst() ?? "help"
     if name == "--help" { name = "help" }
@@ -102,6 +102,7 @@ struct CLIRequest {
     if self["limit"] != nil && ((limit ?? 0) <= 0 || self["all"] != nil) {
       throw CLIProblem("Use a positive limit without --all.")
     }
+    if interactive && input.count == 1 && ["clean", "stop"].contains(name) { return }
     let invalid = CLIProblem("Check the arguments. Try mackit help \(name).")
     switch name {
     case "help":
