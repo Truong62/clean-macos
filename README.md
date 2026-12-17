@@ -173,7 +173,7 @@ Large files and app removal require a person to confirm in Terminal. They go to 
 
 Run `mackit stop` to pick tasks. With arguments, `stop` and startup changes are previews until you add `--yes`. Replace the sample numbers with your own. MacKit protects macOS tasks, other users and its own session. Exit 2 means MacKit refused and changed nothing. Check the report for skipped items. Cleanup and stop reports are saved in `~/Library/Application Support/CleanMacOS/clean-history.jsonl`.
 
-The command is installed when MacKit opens for the first time. To let your AI app use it, open MacKit, choose AI Assistant and press Turn On.
+The command is installed when MacKit opens for the first time. To let your AI app use it, open MacKit, choose AI Assistant and press Turn On. Then follow the steps on that page to grant Full Disk Access and try your first request.
 
 `evals/mackit-clean` holds the test cases for the rules and for agent behaviour.
 

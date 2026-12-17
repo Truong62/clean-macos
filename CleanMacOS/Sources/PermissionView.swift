@@ -82,16 +82,14 @@ struct PermissionView: View {
     private var actions: some View {
         VStack(spacing: 10) {
             HStack(spacing: 12) {
-                Button {
-                    if let url = URL(string: Self.fullDiskAccessURL) { NSWorkspace.shared.open(url) }
-                } label: {
+                Button(action: Self.openSettings) {
                     Label("Open Settings", systemImage: "gear").padding(.horizontal, 8)
                 }
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
                 .pointerCursor()
 
-                Button(action: relaunch) {
+                Button(action: Self.relaunch) {
                     Label("Quit & Reopen", systemImage: "arrow.clockwise")
                 }
                 .buttonStyle(.bordered)
@@ -137,7 +135,11 @@ struct PermissionView: View {
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 14))
     }
 
-    private func relaunch() {
+    static func openSettings() {
+        if let url = URL(string: fullDiskAccessURL) { NSWorkspace.shared.open(url) }
+    }
+
+    static func relaunch() {
         let reopen = Process()
         reopen.executableURL = URL(fileURLWithPath: "/bin/sh")
         reopen.arguments = ["-c", "sleep 1; /usr/bin/open \"$0\"", Bundle.main.bundlePath]

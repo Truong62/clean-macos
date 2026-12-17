@@ -31,6 +31,57 @@ struct AIAssistantTests {
         try body(AIAssistantSetup(home: home, bundle: app, files: files, shared: shared, applications: home.appendingPathComponent("System/Applications")), defaults)
     }
 
+    @Test func setupSteps() {
+        for access in [false, true] {
+            for used in [false, true] {
+                #expect(AIAssistantSetup.currentStep(enabled: false, hasAccess: access, wasUsed: used) == .connect)
+            }
+        }
+        #expect(AIAssistantSetup.currentStep(enabled: true, hasAccess: false, wasUsed: false) == .access)
+        #expect(AIAssistantSetup.currentStep(enabled: true, hasAccess: false, wasUsed: true) == .access)
+        #expect(AIAssistantSetup.currentStep(enabled: true, hasAccess: true, wasUsed: false) == .ask)
+        #expect(AIAssistantSetup.currentStep(enabled: true, hasAccess: true, wasUsed: true) == nil)
+    }
+
+    @Test func turnOnBeforeDiskAccess() throws {
+        try fixture { setup, defaults in
+            try setup.files.createDirectory(at: setup.home.appendingPathComponent(".codex"), withIntermediateDirectories: true)
+            setup.update(true, defaults: defaults)
+            let enabled = defaults.bool(forKey: AIAssistantSetup.enabledKey)
+            #expect(AIAssistantSetup.currentStep(enabled: enabled, hasAccess: false, wasUsed: false) == .access)
+            #expect(setup.files.fileExists(atPath: setup.home.path + "/.agents/skills/mackit/SKILL.md"))
+            #expect(!setup.files.fileExists(atPath: setup.home.path + "/.local/bin/mackit"))
+        }
+    }
+
+    @Test func useMarker() throws {
+        try fixture { setup, _ in
+            let file = setup.home.appendingPathComponent("support/last-use")
+            #expect(!CleanHistory.wasUsed(file: file, recent: []))
+            CleanHistory.recordUse(to: file)
+            #expect(CleanHistory.wasUsed(file: file, recent: []))
+            let stamp = try String(contentsOf: file, encoding: .utf8)
+            #expect(ISO8601DateFormatter().date(from: stamp) != nil)
+        }
+    }
+
+    @Test func ignoresUnwritableMarker() throws {
+        try fixture { setup, _ in
+            let file = setup.bundle.appendingPathComponent("Contents/Resources/mackit/last-use")
+            CleanHistory.recordUse(to: file)
+            #expect(!CleanHistory.wasUsed(file: file, recent: []))
+        }
+    }
+
+    @Test func returnsOnce() throws {
+        try fixture { _, defaults in
+            #expect(!AIAssistantSetup.consumeReturn(defaults: defaults))
+            defaults.set(true, forKey: AIAssistantSetup.returnKey)
+            #expect(AIAssistantSetup.consumeReturn(defaults: defaults))
+            #expect(!AIAssistantSetup.consumeReturn(defaults: defaults))
+        }
+    }
+
     @Test(arguments: [".claude", ".codex", ".gemini", ".copilot"])
     func detectsAndConnects(_ folder: String) throws {
         try fixture { setup, defaults in
@@ -208,6 +259,18 @@ struct AIAssistantTests {
         }
     }
 
+    @Test func historyWithoutUseMarker() throws {
+        try fixture { setup, _ in
+            let history = setup.home.appendingPathComponent("history")
+            let marker = setup.home.appendingPathComponent("last-use")
+            for preview in [true, false] {
+                let clean = CleanReport(date: .now, isDryRun: preview, deleted: [], movedToTrash: [], failed: [], freed: nil, diskFree: nil)
+                try CleanHistory.append(CleanCLI.encode(clean, pretty: false), to: history)
+                #expect(CleanHistory.wasUsed(file: marker, recent: CleanHistory.recent(from: history)) == !preview)
+            }
+        }
+    }
+
     @Test func history() throws {
         try fixture { setup, _ in
             let file = setup.home.appendingPathComponent("history")
@@ -226,11 +289,14 @@ struct AIAssistantTests {
     }
 
     @Test func sandboxAndProcessFailures() async throws {
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: file) }
         for command in [CleanCommand.scan, .processes, .stop([42], isConfirmed: true), .clean(.safe, isConfirmed: false), .clean(.safe, isConfirmed: true)] {
             await #expect(throws: CleanCLIError.sandbox) {
-                try await CleanCLI.perform(command, progress: CLIProgress(terminal: false), readable: false, sandboxed: true)
+                try await CleanCLI.perform(command, progress: CLIProgress(terminal: false), readable: false, sandboxed: true, useFile: file)
             }
         }
+        #expect(!CleanHistory.wasUsed(file: file, recent: []))
         for status: Int32 in [0, 1] {
             #expect(throws: CleanCLIError.processList) { try ProcessAudit.parseSamples(.init(status: status, output: "", error: "")) }
         }

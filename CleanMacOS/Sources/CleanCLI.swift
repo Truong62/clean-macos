@@ -175,21 +175,23 @@ enum CleanCLI {
                 exit(0)
             } catch {
                 progress.finish()
-                FileHandle.standardError.write(Data((error.localizedDescription.components(separatedBy:"\n").map(CLITerminal.safe).joined(separator:"\n")+"\n").utf8))
+                FileHandle.standardError.write(Data((error.localizedDescription.components(separatedBy: "\n").map(CLITerminal.safe).joined(separator: "\n") + "\n").utf8))
                 exit(2)
             }
         }
         dispatchMain()
     }
 
-    static func perform(_ command: CleanCommand, progress: CLIProgress, readable: Bool, sandboxed: Bool = CLIEnvironment.sandboxed) async throws -> Data {
+    static func perform(_ command: CleanCommand, progress: CLIProgress, readable: Bool, sandboxed: Bool = CLIEnvironment.sandboxed, useFile: URL = CleanHistory.useFile) async throws -> Data {
         if case .request(let request) = command, request.name == "help" {
-            return try await execute(request,progress:progress,readable:readable)
+            return try await execute(request, progress: progress, readable: readable)
         }
         guard !sandboxed else { throw CleanCLIError.sandbox }
         var args: [String]
         switch command {
-        case .request(let request): return try await execute(request,progress:progress,readable:readable)
+        case .request(let request): let output = try await execute(request, progress: progress, readable: readable)
+            CleanHistory.recordUse(to: useFile)
+            return output
         case .scan: args = ["scan"]
         case .processes: args = ["processes"]
         case .stop(let pids, let yes): args = ["stop"] + pids.map(String.init) + (yes ? ["--yes"] : [])
@@ -202,7 +204,7 @@ enum CleanCLI {
             }
             if yes { args.append("--yes") }
         }
-        return try await execute(CLIRequest(args),progress:progress,readable:readable)
+        return try await perform(.request(CLIRequest(args)), progress: progress, readable: readable, sandboxed: sandboxed, useFile: useFile)
     }
 
     static func record(_ report: some Encodable) {
@@ -224,6 +226,19 @@ enum CleanCLI {
 enum CleanHistory {
     static let defaultFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("CleanMacOS/clean-history.jsonl")
+
+    static let useFile = defaultFile.deletingLastPathComponent().appendingPathComponent("last-use")
+
+    static func recordUse(to file: URL = useFile) {
+        do {
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(Date.now.ISO8601Format().utf8).write(to: file, options: .atomic)
+        } catch {}
+    }
+
+    static func wasUsed(file: URL = useFile, recent: [String]) -> Bool {
+        !recent.isEmpty || FileManager.default.fileExists(atPath: file.path)
+    }
 
     static func recent(from file: URL = defaultFile, limit: Int = 5, names: Bool = false) -> [String] {
         guard let data = try? Data(contentsOf: file) else { return [] }
