@@ -165,7 +165,7 @@ struct AIAssistantView: View {
             Image(systemName: done ? "checkmark.circle.fill" : "circle")
                 .foregroundStyle(done ? Color.accentColor : Color.secondary)
                 .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: active ? 10 : 4) {
                 Text(step.title).bold(active)
                     .accessibilityValue(done ? "Done" : active ? "Current step" : "Not done")
                 if active {
@@ -235,7 +235,7 @@ struct AIAssistantView: View {
                 if enabled && !found.isEmpty && found != apps {
                     setup.update(true, refreshing: true)
                 }
-                let date = try? CleanHistory.defaultFile.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate
+                let date = try? FileManager.default.attributesOfItem(atPath: CleanHistory.defaultFile.path)[.modificationDate] as? Date
                 let rows = date == historyDate ? recent : CleanHistory.recent()
                 return (found, AppViewModel.probeFullDiskAccess(), CleanHistory.wasUsed(recent: rows), date, rows)
             }.value
