@@ -217,7 +217,8 @@ extension CLIExecution {
             excludeLibrary: r.args.isEmpty)
         if files.isEmpty && readable {
             let folder = r.args.first.map(CLITerminal.shortPath) ?? "your home folder"
-            return Data(CLITerminal.safe("No files over " + (r["min"] ?? "500 MB") + " in " + folder + ". Try mackit big --min 100MB.").utf8)
+            let next = (r.minimum ?? 500_000_000) > 100_000_000 ? " Try mackit big --min 100MB." : ""
+            return Data(CLITerminal.safe("No files over " + (r["min"] ?? "500 MB") + " in " + folder + ", hidden folders left out." + next).utf8)
         }
         let rows = files.map {
             let locked = CleanCLI.bigRestriction($0.path)
@@ -327,6 +328,7 @@ extension CleanCLI {
         if lower.contains(".app/") || lower.hasSuffix(".app") || lower.hasPrefix("/applications/") || lower.hasPrefix("/system/") {
             return "Part of an app or macOS"
         }
+        if lower.contains("/library/") && !lower.contains("/screenrecordings/") { return "An app keeps its data here" }
         return nil
     }
 

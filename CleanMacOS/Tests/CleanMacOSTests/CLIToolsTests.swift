@@ -81,6 +81,8 @@ struct CLIToolsTests {
         }
         #expect(CleanCLI.bigRestriction("/Users/me/Downloads/App.app/Contents/file") != nil)
         #expect(CleanCLI.bigRestriction("/Users/me/Downloads/Cookies") != nil)
+        #expect(CleanCLI.bigRestriction("/Users/me/Library/Application Support/App/history.sqlite") != nil)
+        #expect(CleanCLI.bigRestriction("/Users/me/Library/Group Containers/group.com.apple.screencapture/ScreenRecordings/a.mov") == nil)
         let row = CleanCLI.uninstallRow(
             .init(path: "/tmp/app", name: "app", size: 0, category: .system, description: "app", needsSudo: false),
             facts: ItemFacts(hasSignInData: true))

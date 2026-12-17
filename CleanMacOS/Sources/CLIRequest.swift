@@ -12,7 +12,7 @@ struct CLIRequest: Equatable {
             "scan --tier safe --sort age --all",
         ],
         "clean": [
-            "Preview removal. Add --yes to confirm.", "clean --safe --except k7f2m", "clean k7f2m --yes",
+            "Pick what to remove, or name it. Nothing goes without --yes or your choice.", "clean --safe --except k7f2m", "clean k7f2m --yes",
         ],
         "show": ["See one item or process.", "show k7f2m", "show 123"],
         "open": ["Reveal an item in Finder.", "open k7f2m", "open ~/Library/Caches/Firefox"],
@@ -21,11 +21,11 @@ struct CLIRequest: Equatable {
         "processes": [
             "See what uses power or memory.", "processes --sort memory", "processes --all --find Safari",
         ],
-        "stop": ["Preview stopping a task.", "stop 123 456", "stop --port 3000"],
+        "stop": ["Pick a task to stop, or name it by number.", "stop 123 456", "stop --port 3000"],
         "big": ["Find large files.", "big ~/Downloads --min 500MB", "big --older 6m --limit 20"],
         "apps": ["List installed apps.", "apps --sort name", "apps --sort used"],
         "uninstall": [
-            "Check an app before moving it to the Trash.", "uninstall Firefox",
+            "Move an app and the files it leaves behind to the Trash.", "uninstall Firefox",
             "uninstall 'Google Chrome'",
         ],
         "startup": ["Check what opens at login.", "startup off Slack", "startup on Slack --yes"],
@@ -180,7 +180,7 @@ struct CLIRequest: Equatable {
             ("Speed", ["processes", "stop", "ports", "startup"]), ("More", ["status", "history", "help"]),
         ]
         guard let key = args.first, let guide = Self.guides[key] else {
-            return groups.map { title, keys in
+            return "Type mackit alone for the menu, or mackit help clean for one command.\n\n" + groups.map { title, keys in
                 let lines = keys.map { name in term.paint(term.column(name, 14), "36") + CLITerminal.cut(Self.guides[name]![0], term.width - 14) }
                 return ([term.paint(title, "1")] + lines).joined(separator: "\n")
             }.joined(separator: "\n\n")
