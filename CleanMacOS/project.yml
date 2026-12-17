@@ -37,6 +37,13 @@ targets:
         script: |
           export PATH="/opt/homebrew/bin:$HOME/.cargo/bin:$PATH"
           cargo build --release --manifest-path "$SRCROOT/Rust/Cargo.toml"
+    postBuildScripts:
+      - name: Bundle AI Assistant
+        script: |
+          set -e
+          resources="$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+          install -m 755 "$SRCROOT/scripts/mackit" "$resources/mackit"
+          ditto "$SRCROOT/../docs/skills/mackit" "$resources/skills/mackit"
     info:
       path: Info.plist
       properties:

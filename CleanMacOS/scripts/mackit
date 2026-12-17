@@ -1,6 +1,8 @@
 #!/bin/sh
-for app in "/Applications/MacKit.app" "/Applications/Clean macOS.app"; do
-  [ -x "$app/Contents/MacOS/CleanMacOS" ] && exec "$app/Contents/MacOS/CleanMacOS" --cli "$@"
-done
-echo "MacKit is not installed in /Applications" >&2
+wrapper=$(realpath "$0" 2>/dev/null)
+app=${wrapper%/Contents/Resources/mackit}
+if [ "$app" != "$wrapper" ] && [ -x "$app/Contents/MacOS/CleanMacOS" ]; then
+  exec "$app/Contents/MacOS/CleanMacOS" --cli "$@"
+fi
+echo "MacKit could not be found. Please reinstall MacKit." >&2
 exit 1

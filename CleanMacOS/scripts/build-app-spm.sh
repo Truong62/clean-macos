@@ -37,6 +37,9 @@ install_name_tool -add_rpath @executable_path/../Frameworks "$APP/Contents/MacOS
 ditto "$BIN/Sparkle.framework" "$APP/Contents/Frameworks/Sparkle.framework"
 ditto "$BIN/KeyboardShortcuts_KeyboardShortcuts.bundle" "$APP/Contents/Resources/KeyboardShortcuts_KeyboardShortcuts.bundle"
 
+install -m 755 scripts/mackit "$APP/Contents/Resources/mackit"
+ditto ../docs/skills/mackit "$APP/Contents/Resources/skills/mackit"
+
 ICONSET=$(mktemp -d)/AppIcon.iconset
 mkdir -p "$ICONSET"
 cp Sources/Assets.xcassets/AppIcon.appiconset/*.png "$ICONSET/"

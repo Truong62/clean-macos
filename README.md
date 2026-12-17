@@ -149,16 +149,9 @@ mackit stop --pid <pid> --yes     # ask a listed process to quit
 - Personal data, macOS processes and the agent's own session are refused.
 - Every change is logged in `~/Library/Application Support/CleanMacOS/clean-history.jsonl`.
 
-Install the command and the skill from a clone of this repository:
+Open MacKit, choose AI Assistant, press Turn On.
 
-```bash
-mkdir -p ~/.local/bin ~/.claude/skills ~/.agents/skills
-cp CleanMacOS/scripts/mackit ~/.local/bin/
-cp -R docs/skills/mackit ~/.claude/skills/
-cp -R docs/skills/mackit ~/.agents/skills/
-```
-
-The terminal app needs **Full Disk Access**. `evals/mackit-clean` holds the test cases for the rules and for agent behaviour.
+`evals/mackit-clean` holds the test cases for the rules and for agent behaviour.
 
 ## Clipboard history
 
