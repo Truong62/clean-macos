@@ -57,6 +57,7 @@ enum ToolGroup: String, CaseIterable, Identifiable {
             AppTool(page: .devTools, icon: "terminal.fill", title: "Dev Tools", summary: "Runtimes and packages", colors: [.green, .teal]),
             AppTool(page: .homebrew, icon: "mug.fill", title: "Homebrew", summary: "Install and upgrade formulae and casks", colors: [.orange, .brown]),
             AppTool(page: .aiUsage, icon: "chart.bar.xaxis", title: "AI Usage", summary: "Claude Code and Codex tokens and cost", colors: [.purple, .indigo]),
+            AppTool(page: .aiAssistant, icon: "bubble.left.fill", title: "AI Assistant", summary: "Let your AI app look after this Mac", colors: [.blue, .blue]),
         ]
         }
     }

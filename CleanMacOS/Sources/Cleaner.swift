@@ -2,11 +2,12 @@ import Foundation
 import Darwin
 
 final class CleanerService: Sendable {
-    func reclaim(_ artifacts: [Artifact]) -> CleanResult {
+    func reclaim(_ artifacts: [Artifact], progress: CLIProgress? = nil) -> CleanResult {
         var deleted: [DeleteResult] = []
         var retryArtifacts: [Artifact] = []
 
         for artifact in artifacts {
+            defer { progress?.advance() }
             switch artifact.reclaim {
             case .deletePath:
                 let (result, retry) = deletePath(artifact)
@@ -27,11 +28,12 @@ final class CleanerService: Sendable {
         )
     }
 
-    func moveToTrash(_ paths: [String]) -> CleanResult {
+    func moveToTrash(_ paths: [String], progress: CLIProgress? = nil) -> CleanResult {
         var deleted: [DeleteResult] = []
         let fm = FileManager.default
 
         for path in paths {
+            defer { progress?.advance() }
             let name = (path as NSString).lastPathComponent
             var isDir: ObjCBool = false
             guard fm.fileExists(atPath: path, isDirectory: &isDir) else {

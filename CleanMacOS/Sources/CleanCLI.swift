@@ -53,6 +53,7 @@ enum CleanCommand: Equatable {
 
 enum CleanCLIError: LocalizedError, Equatable {
     case usage
+    case sandbox, processList
     case noDiskAccess
     case notInScan([String])
     case manualOnly([String])
@@ -67,7 +68,9 @@ enum CleanCLIError: LocalizedError, Equatable {
               mackit processes
               mackit stop --pid <pid> [--pid <pid>] [--yes]
             """
-        case .noDiskAccess: "Turn on Full Disk Access for the terminal app running this command, then restart that app."
+        case .sandbox: "This command runs inside a sandbox, so MacKit cannot see or change anything. Run the same command again outside the sandbox."
+        case .processList: "MacKit could not read the list of running processes. Try again outside the sandbox."
+        case .noDiskAccess: "MacKit needs Full Disk Access. Open System Settings, Privacy & Security, Full Disk Access, turn on MacKit, then try again."
         case .notInScan(let paths): "Not in the current scan, nothing was deleted: \(paths.joined(separator: ", "))"
         case .manualOnly(let paths): "Only a person can clean these in MacKit, nothing was deleted: \(paths.joined(separator: ", "))"
         case .notStoppable(let pids):
@@ -113,8 +116,8 @@ struct ScanReport: Encodable {
     }
 }
 
-struct CleanReport: Encodable {
-    struct Entry: Encodable {
+struct CleanReport: Codable {
+    struct Entry: Codable {
         let path, size: String
         let error: String?
     }
@@ -141,7 +144,7 @@ struct CleanAgent {
         return chosen
     }
 
-    func clean(_ items: [CleanItem], isConfirmed: Bool, now: Date = .now) -> CleanReport {
+    func clean(_ items: [CleanItem], isConfirmed: Bool, now: Date = .now, progress: CLIProgress? = nil) -> CleanReport {
         let targets = { (tier: CleanTier) in items.filter { $0.verdict.tier == tier }.flatMap(\.targets) }
         guard isConfirmed else {
             let entries = { (tiers: [CleanTier]) in
@@ -152,9 +155,11 @@ struct CleanAgent {
             return CleanReport(date: now, isDryRun: true, deleted: entries([.safe, .system]), movedToTrash: entries([.review]), failed: [],
                                freed: nil, diskFree: ScannerService().getDiskInfo()?.freeStr)
         }
-        let system = targets(.system)
-        let removals = [cleaner.reclaim(targets(.safe))] + (system.isEmpty ? [] : [cleaner.deletePrivileged(system)])
-        let trashed = cleaner.moveToTrash(targets(.review).map(\.path)).deleted
+        let system = targets(.system), safe = targets(.safe), review = targets(.review)
+        progress?.begin("Removing items", total: safe.count + system.count + review.count)
+        let removals = [cleaner.reclaim(safe, progress: progress)] + (system.isEmpty ? [] : [cleaner.deletePrivileged(system)])
+        for _ in system { progress?.advance() }
+        let trashed = cleaner.moveToTrash(review.map(\.path), progress: progress).deleted
         let deleted = removals.flatMap(\.deleted)
         let entry = { (result: DeleteResult) in CleanReport.Entry(path: result.path, size: formatBytes(result.size), error: result.error) }
         return CleanReport(date: now, isDryRun: false, deleted: deleted.filter(\.success).map(entry),
@@ -168,12 +173,15 @@ enum CleanCLI {
     static let flag = "--cli"
 
     static func run(_ arguments: [String]) -> Never {
+        let progress = CLIProgress()
         Task.detached {
             do {
-                let output = try await perform(CleanCommand.parse(arguments))
+                let output = try await perform(CleanCommand.parse(arguments), progress: progress)
+                progress.finish()
                 FileHandle.standardOutput.write(output + Data("\n".utf8))
                 exit(0)
             } catch {
+                progress.finish()
                 FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
                 exit(2)
             }
@@ -181,18 +189,39 @@ enum CleanCLI {
         dispatchMain()
     }
 
-    static func perform(_ command: CleanCommand) async throws -> Data {
+    static func validate(_ command: CleanCommand, sandboxed: Bool) throws {
+        guard sandboxed else { return }
+        switch command {
+        case .processes, .stop, .clean(_, true): throw CleanCLIError.sandbox
+        case .scan, .clean(_, false): break
+        }
+    }
+
+    static func perform(_ command: CleanCommand, progress: CLIProgress) async throws -> Data {
+        try validate(command, sandboxed: CLIEnvironment.sandboxed)
+        switch command {
+        case .scan, .clean:
+            if !AppViewModel.probeFullDiskAccess() {
+                CLIEnvironment.retryWithAppPermission()
+                throw CleanCLIError.noDiskAccess
+            }
+            progress.begin("Looking for junk")
+        case .processes, .stop:
+            progress.begin("Checking processes")
+        }
         switch command {
         case .scan:
-            return try encode(ScanReport(items: try await CleanInventory.load(), diskFree: ScannerService().getDiskInfo()?.freeStr), pretty: true)
+            return try encode(ScanReport(items: try await CleanInventory.load(progress: progress), diskFree: ScannerService().getDiskInfo()?.freeStr), pretty: true)
         case .clean(let selection, let isConfirmed):
-            let report = CleanAgent().clean(try CleanAgent.choose(selection, from: await CleanInventory.load()), isConfirmed: isConfirmed)
+            let report = CleanAgent().clean(try CleanAgent.choose(selection, from: await CleanInventory.load(progress: progress)), isConfirmed: isConfirmed, progress: progress)
+            progress.finish()
             if isConfirmed { record(report) }
             return try encode(report, pretty: true)
         case .processes:
             return try encode(await ProcessAudit.report(), pretty: true)
         case .stop(let pids, let isConfirmed):
-            let report = try await ProcessAudit.stop(pids, isConfirmed: isConfirmed)
+            let report = try await ProcessAudit.stop(pids, isConfirmed: isConfirmed, progress: progress)
+            progress.finish()
             if isConfirmed { record(report) }
             return try encode(report, pretty: true)
         }
@@ -217,6 +246,34 @@ enum CleanCLI {
 enum CleanHistory {
     static let defaultFile = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("CleanMacOS/clean-history.jsonl")
+
+    static func recent(from file: URL = defaultFile) -> [String] {
+        guard let data = try? Data(contentsOf: file) else { return [] }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let date = DateFormatter()
+        date.doesRelativeDateFormatting = true
+        date.dateStyle = .medium
+        date.timeStyle = .short
+        var rows: [String] = []
+        for line in data.split(separator: 10).reversed() {
+            let when: Date, detail: String, failures: Int
+            if let clean = try? decoder.decode(CleanReport.self, from: line), !clean.isDryRun {
+                let count = clean.deleted.count + clean.movedToTrash.count
+                when = clean.date
+                detail = "freed \(clean.freed ?? "0 B"), \(count) \(count == 1 ? "item" : "items")"
+                failures = clean.failed.count
+            } else if let stop = try? decoder.decode(StopReport.self, from: line), !stop.isDryRun {
+                let count = stop.stopped.count
+                when = stop.date
+                detail = "Stopped \(count) \(count == 1 ? "process" : "processes")"
+                failures = stop.failed.count
+            } else { continue }
+            rows.append("\(date.string(from: when)), \(detail)" + (failures > 0 ? ", \(failures) failed" : ""))
+            if rows.count == 5 { break }
+        }
+        return rows
+    }
 
     static func append(_ line: Data, to file: URL = defaultFile) throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)

@@ -30,6 +30,7 @@ enum SidebarPage: Hashable {
     case input
     case devTools
     case aiUsage
+    case aiAssistant
     case homebrew
     case settings
     case about

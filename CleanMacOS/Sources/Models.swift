@@ -82,7 +82,7 @@ struct Artifact: Identifiable, Hashable, Sendable {
     let id = UUID()
     let path: String
     let name: String
-    let size: Int64
+    var size: Int64
     let category: ArtifactCategory
     let description: String
     let needsSudo: Bool

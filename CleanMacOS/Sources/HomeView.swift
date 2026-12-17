@@ -28,6 +28,7 @@ struct HomeView: View {
         ScrollView {
             VStack(spacing: 18) {
                 hero.homeAppear(0)
+                AssistantInvitation { navigate(.aiAssistant) }
                 vitals.homeAppear(1)
                 cleanableCard.homeAppear(2)
                 toolsGrid.homeAppear(3)

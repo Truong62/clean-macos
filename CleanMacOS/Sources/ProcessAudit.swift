@@ -54,8 +54,8 @@ struct ProcessReport: Encodable {
     let items: [Item]
 }
 
-struct StopReport: Encodable {
-    struct Entry: Encodable {
+struct StopReport: Codable {
+    struct Entry: Codable {
         let pid: pid_t
         let name: String
         let error: String?
@@ -117,8 +117,8 @@ enum ProcessAudit {
         return Set(ancestors.map(\.pid) + (agent.map { tree(of: [$0], in: samples) } ?? []))
     }
 
-    static func report() async -> ProcessReport {
-        let samples = samples()
+    static func report() async throws -> ProcessReport {
+        let samples = try samples()
         let found = items(from: samples, in: await context(samples))
         let folders = folders(of: found.map(\.pid))
         let items = found.map { item in
@@ -132,8 +132,8 @@ enum ProcessAudit {
                                            pressure: "\(usage.pressure)", swap: swap), items: items)
     }
 
-    static func stop(_ pids: [pid_t], isConfirmed: Bool) async throws -> StopReport {
-        let samples = samples()
+    static func stop(_ pids: [pid_t], isConfirmed: Bool, progress: CLIProgress? = nil) async throws -> StopReport {
+        let samples = try samples()
         let allowed = Set(items(from: samples, in: await context(samples)).filter(\.canStop).map(\.pid))
         let refused = pids.filter { !allowed.contains($0) }
         guard refused.isEmpty else { throw CleanCLIError.notStoppable(refused) }
@@ -142,8 +142,11 @@ enum ProcessAudit {
         let entry = { (pid: pid_t, error: String?) in StopReport.Entry(pid: pid, name: names[pid] ?? "", error: error) }
         guard isConfirmed else { return StopReport(date: .now, isDryRun: true, stopped: targets.map { entry($0, nil) }, failed: []) }
         let service = ProcessService(), running = await service.list()
+        guard !running.isEmpty else { throw CleanCLIError.processList }
+        progress?.begin("Stopping processes", total: targets.count)
         var stopped: [StopReport.Entry] = [], failed: [StopReport.Entry] = []
         for pid in targets {
+            defer { progress?.advance() }
             do {
                 if !ProcessService.processIsGone(pid) {
                     guard let process = running.first(where: { $0.pid == pid }) else {
@@ -209,14 +212,20 @@ enum ProcessAudit {
         return parseFolders(CommandRunner.run("/usr/sbin/lsof", ["-w", "-a", "-p", list, "-d", "cwd", "-Fpn"]).output)
     }
 
-    private static func samples() -> [AuditedProcess] {
-        CommandRunner.run("/bin/ps", ["-Aww", "-o", "pid=,ppid=,user=,%cpu=,rss=,etime=,time=,args="]).output
-            .split(separator: "\n").compactMap(AuditedProcess.parse).filter { $0.pid != getpid() }.map { sample in
+    private static func samples() throws -> [AuditedProcess] {
+        let result = CommandRunner.run("/bin/ps", ["-Aww", "-o", "pid=,ppid=,user=,%cpu=,rss=,etime=,time=,args="])
+        return try parseSamples(result).map { sample in
                 var sample = sample
                 sample.executable = SecurityScan.executablePath(sample.pid) ?? ""
                 sample.memoryBytes = footprint(sample.pid) ?? sample.memoryBytes
                 return sample
-            }
+        }
+    }
+
+    static func parseSamples(_ result: CommandResult) throws -> [AuditedProcess] {
+        let samples = result.output.split(separator: "\n").compactMap(AuditedProcess.parse).filter { $0.pid != getpid() }
+        guard result.status == 0, !samples.isEmpty else { throw CleanCLIError.processList }
+        return samples
     }
 
     private static func context(_ samples: [AuditedProcess]) async -> ProcessContext {

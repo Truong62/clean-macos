@@ -7,7 +7,7 @@ struct ToolCatalogTests {
         #expect(Set(pages).count == pages.count)
         #expect(Set(pages) == [.cleanDisk, .largeFiles, .uninstall, .appUpdates, .windows, .switcher, .input, .ram, .monitor, .displays, .portsJobs, .powerRecovery,
                                .keepAwake, .controls, .clipboard, .screenshot, .screenRecord, .videoEditor, .typing, .commandBar, .snippets, .tools, .files, .sound, .mediaTools,
-                               .devTools, .homebrew, .aiUsage])
+                               .devTools, .homebrew, .aiUsage, .aiAssistant])
         #expect(ToolGroup.media.tools.map(\.page) == [.sound, .mediaTools])
         let productivity = ToolGroup.productivity.tools.map(\.page)
         #expect(productivity.firstIndex(of: .screenshot)! + 1 == productivity.firstIndex(of: .screenRecord)!)
@@ -15,7 +15,7 @@ struct ToolCatalogTests {
         #expect(ToolGroup.allCases.allSatisfy { !$0.tools.isEmpty })
         #expect(Array(ToolGroup.system.tools.prefix(3).map(\.page)) == [.windows, .switcher, .input])
         #expect(ToolGroup.productivity.tools.map(\.page).firstIndex(of: .files) == ToolGroup.productivity.tools.map(\.page).firstIndex(of: .tools).map { $0 + 1 })
-        #expect(ToolGroup.developer.tools.map(\.page) == [.devTools, .homebrew, .aiUsage])
+        #expect(ToolGroup.developer.tools.map(\.page) == [.devTools, .homebrew, .aiUsage, .aiAssistant])
     }
 
     @Test func monitorFollowsRAMInTheSystemGroup() {

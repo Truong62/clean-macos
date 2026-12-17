@@ -2,8 +2,7 @@ import AppKit
 import Foundation
 
 enum CleanInventory {
-    static func load() async throws -> [CleanItem] {
-        guard AppViewModel.probeFullDiskAccess() else { throw CleanCLIError.noDiskAccess }
+    static func load(progress: CLIProgress) async throws -> [CleanItem] {
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let userTemp = darwinFolder(_CS_DARWIN_USER_TEMP_DIR), userCache = darwinFolder(_CS_DARWIN_USER_CACHE_DIR)
         let folders = ["\(home)/Library/Caches", "\(home)/Library/Caches/Google", "\(home)/.cache", userCache, userTemp]
@@ -20,10 +19,35 @@ enum CleanInventory {
         let context = CleanContext(home: home, userTemp: userTemp, userCache: userCache, runningApps: Set(apps), now: .now,
                                    project: GitProject.state(of:))
         let openPaths = OpenFiles.paths()
-        let items = (found + children + DockerCache.artifacts()).map { artifact in
-            CleanItem(artifact: artifact, verdict: CleanPolicy.verdict(for: artifact, facts: facts(of: artifact, open: openPaths), in: context))
+        let artifacts = found + children + DockerCache.artifacts()
+        let patterns = ScannerService.patternMap()
+        let lock = NSLock()
+        var next = 0
+        var items = [CleanItem?](repeating: nil, count: artifacts.count)
+        progress.begin("Checking what is safe to remove", total: artifacts.count)
+        DispatchQueue.concurrentPerform(iterations: min(12, artifacts.count)) { _ in
+            while true {
+                let index = lock.withLock { defer { next += 1 }; return next }
+                guard index < artifacts.count else { return }
+                autoreleasepool {
+                    var artifact = artifacts[index]
+                    var facts = ItemFacts()
+                    let child = found.count..<(found.count + children.count) ~= index
+                    if !artifact.reclaim.isCommand, patterns[artifact.name] == nil {
+                        let inspection = FolderInspector.measure(artifact.path)
+                        facts = inspection.facts
+                        facts.isOpen = openPaths.contains(CleanPolicy.normalized(artifact.path))
+                        if child { artifact.size = inspection.size }
+                    } else if child {
+                        artifact.size = ScannerService.calculateDirSize(path: artifact.path, timeout: 30)
+                    }
+                    let verdict = CleanPolicy.verdict(for: artifact, facts: facts, in: context)
+                    lock.withLock { items[index] = CleanItem(artifact: artifact, verdict: verdict) }
+                    progress.advance()
+                }
+            }
         }
-        return grouped(items, in: folders).sorted { $0.artifact.size > $1.artifact.size }
+        return grouped(items.compactMap { $0 }, in: folders).sorted { $0.artifact.size > $1.artifact.size }
     }
 
     static func grouped(_ items: [CleanItem], in folders: [String]) -> [CleanItem] {
@@ -44,19 +68,9 @@ enum CleanInventory {
         let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
         return names.map { name in
             let path = "\(folder)/\(name)"
-            var isDirectory: ObjCBool = false
-            FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory)
-            let size = isDirectory.boolValue ? ScannerService.calculateDirSize(path: path, timeout: 30) : ScannerService.physicalSize(path: path)
-            return Artifact(path: path, name: name, size: size, category: .system, description: "Inside \(folder)",
+            return Artifact(path: path, name: name, size: 0, category: .system, description: "Inside \(folder)",
                             needsSudo: CleanPolicy.systemFolders.contains(folder))
         }
-    }
-
-    private static func facts(of artifact: Artifact, open: Set<String>) -> ItemFacts {
-        guard !artifact.reclaim.isCommand, ScannerService.patternMap()[artifact.name] == nil else { return ItemFacts() }
-        var facts = FolderInspector.inspect(artifact.path)
-        facts.isOpen = open.contains(CleanPolicy.normalized(artifact.path))
-        return facts
     }
 
     private static func isSame(_ lhs: String, _ rhs: String) -> Bool {
@@ -72,11 +86,16 @@ enum CleanInventory {
 
 enum FolderInspector {
     static func inspect(_ path: String) -> ItemFacts {
+        measure(path).facts
+    }
+
+    static func measure(_ path: String) -> (facts: ItemFacts, size: Int64) {
         var facts = ItemFacts()
+        var size: Int64 = 0
         let parent = (path as NSString).deletingLastPathComponent
         var arguments: [UnsafeMutablePointer<CChar>?] = [strdup(path), nil]
         defer { free(arguments[0]) }
-        guard let tree = fts_open(&arguments, FTS_PHYSICAL | FTS_NOCHDIR, nil) else { return ItemFacts(isUnreadable: true) }
+        guard let tree = fts_open(&arguments, FTS_PHYSICAL | FTS_NOCHDIR, nil) else { return (ItemFacts(isUnreadable: true), 0) }
         defer { fts_close(tree) }
         while let entry = fts_read(tree)?.pointee {
             let kind = Int32(entry.fts_info)
@@ -85,16 +104,24 @@ enum FolderInspector {
                 facts.isUnreadable = true
                 continue
             }
-            let relative = String(String(cString: entry.fts_path).dropFirst(parent.count + 1))
+            if entry.fts_level == 0 && kind != FTS_D {
+                var directory: ObjCBool = false
+                FileManager.default.fileExists(atPath: path, isDirectory: &directory)
+                if !directory.boolValue { size = ScannerService.physicalSize(path: path) }
+            } else if kind == FTS_F && entry.fts_level <= 50 {
+                size += status.st_blocks * 512
+            }
+            let name = String(cString: entry.fts_path + Int(entry.fts_pathlen - entry.fts_namelen))
             if entry.fts_level == 0 { facts.isOwnedByUser = status.st_uid == getuid() }
             if status.st_mode & S_IFMT == S_IFSOCK { facts.hasSocket = true }
-            if relative.hasSuffix("/.git") { facts.hasGitClone = true }
-            if kind != FTS_D, CleanPolicy.isSignInFile(relative) {
+            if entry.fts_level > 0 && name == ".git" { facts.hasGitClone = true }
+            if kind != FTS_D, !facts.hasSignInData, CleanPolicy.isSignInFile(name),
+               CleanPolicy.isSignInFile(String(String(cString: entry.fts_path).dropFirst(parent.count + 1))) {
                 facts.hasSignInData = true
             }
             facts.lastChange = max(facts.lastChange, Date(timeIntervalSince1970: TimeInterval(status.st_mtimespec.tv_sec)))
         }
-        return facts
+        return (facts, size)
     }
 }
 

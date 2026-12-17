@@ -1,0 +1,182 @@
+import Foundation
+import Testing
+@testable import CleanMacOS
+
+private final class TestFiles: FileManager, @unchecked Sendable {
+    override func trashItem(at url: URL, resultingItemURL result: AutoreleasingUnsafeMutablePointer<NSURL?>?) throws {
+        let saved = url.appendingPathExtension("trashed")
+        try moveItem(at: url, to: saved)
+        result?.pointee = saved as NSURL
+    }
+}
+
+struct AIAssistantTests {
+    private func fixture(_ body: (AIAssistantSetup, UserDefaults) throws -> Void) throws {
+        let id = UUID().uuidString
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent(id)
+        let files = TestFiles()
+        let defaults = try #require(UserDefaults(suiteName: id))
+        defer {
+            defaults.removePersistentDomain(forName: id)
+            try? files.removeItem(at: home)
+        }
+        let app = home.appendingPathComponent("Clean macOS.app")
+        let resources = app.appendingPathComponent("Contents/Resources")
+        try files.createDirectory(at: resources.appendingPathComponent("skills/mackit"), withIntermediateDirectories: true)
+        try Data("name: mackit".utf8).write(to: resources.appendingPathComponent("skills/mackit/SKILL.md"))
+        let command = resources.appendingPathComponent("mackit")
+        try Data().write(to: command)
+        try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: command.path)
+        let shared = ["local/bin", "brew/bin"].map { home.appendingPathComponent($0) }
+        try body(AIAssistantSetup(home: home, bundle: app, files: files, shared: shared), defaults)
+    }
+
+    @Test(arguments: [".claude", ".codex", ".gemini", ".copilot"])
+    func detectsAndConnects(_ folder: String) throws {
+        try fixture { setup, defaults in
+            #expect(setup.apps.isEmpty)
+            let names = [".claude": "Claude Code", ".codex": "Codex", ".gemini": "Gemini CLI", ".copilot": "GitHub Copilot"]
+            try setup.files.createDirectory(at: setup.home.appendingPathComponent(folder), withIntermediateDirectories: true)
+            #expect(setup.apps == [names[folder]!])
+            setup.launch(defaults: defaults)
+            setup.update(true, defaults: defaults)
+            let base = folder == ".claude" ? ".claude" : ".agents"
+            let link = setup.home.appendingPathComponent(base + "/skills/mackit")
+            #expect(try setup.files.destinationOfSymbolicLink(atPath: link.path).hasSuffix("/Resources/skills/mackit"))
+            setup.update(false, defaults: defaults)
+            #expect(!setup.files.fileExists(atPath: link.path))
+            #expect(setup.files.fileExists(atPath: setup.home.path + "/.local/bin/mackit"))
+        }
+    }
+
+    @Test(arguments: [0, 1, 2])
+    func launchAndMove(_ first: Int) throws {
+        try fixture { setup, defaults in
+            for folder in setup.shared.dropFirst(first) {
+                try setup.files.createDirectory(at: folder, withIntermediateDirectories: true)
+            }
+            let local = setup.home.path + "/.local/bin/mackit"
+            setup.launch(defaults: defaults)
+            #expect(setup.ready == (first < 2))
+            for (i, folder) in setup.shared.enumerated() {
+                #expect(setup.files.fileExists(atPath: folder.path + "/mackit") == (i == first))
+                #expect(setup.files.fileExists(atPath: folder.path) == (i >= first))
+            }
+            let before = try setup.files.attributesOfItem(atPath: local)[.systemFileNumber] as? NSNumber
+            setup.launch(defaults: defaults)
+            #expect(try setup.files.attributesOfItem(atPath: local)[.systemFileNumber] as? NSNumber == before)
+            var moved = setup
+            moved.bundle = setup.home.appendingPathComponent("MacKit.app")
+            try setup.files.moveItem(at: setup.bundle, to: moved.bundle)
+            moved.launch(defaults: defaults)
+            #expect(try setup.files.destinationOfSymbolicLink(atPath: local).contains("MacKit.app/"))
+            #expect(moved.ready == (first < 2))
+        }
+    }
+
+    @Test func profilesAndCopies() throws {
+        try fixture { setup, defaults in
+            setup.launch(defaults: defaults)
+            for name in [".zshrc", ".zprofile", ".zshenv", ".bash_profile", ".profile"] {
+                let file = setup.home.appendingPathComponent(name)
+                #expect(!setup.ready)
+                try Data("$HOME/.local/bin".utf8).write(to: file)
+                #expect(setup.ready)
+                try setup.files.removeItem(at: file)
+            }
+            let first = try setup.saveCopy()
+            let second = try setup.saveCopy()
+            #expect(first.lastPathComponent == "mackit-skill")
+            #expect(second.lastPathComponent == "mackit-skill 2")
+            #expect(setup.files.fileExists(atPath: second.path + "/SKILL.md"))
+        }
+    }
+
+    @Test func preservesForeignFilesAndRollsBack() throws {
+        try fixture { setup, defaults in
+            let files = setup.files
+            let command = setup.home.appendingPathComponent(".local/bin/mackit")
+            let claude = setup.home.appendingPathComponent(".claude/skills/mackit")
+            let other = setup.home.appendingPathComponent(".agents/skills/mackit")
+            for folder in [command.deletingLastPathComponent(), claude, other.deletingLastPathComponent(), setup.home.appendingPathComponent(".codex")] {
+                try files.createDirectory(at: folder, withIntermediateDirectories: true)
+            }
+            try Data("foreign".utf8).write(to: command)
+            try Data("name: mackit".utf8).write(to: claude.appendingPathComponent("SKILL.md"))
+            try files.createSymbolicLink(atPath: other.path, withDestinationPath: command.path)
+            setup.launch(defaults: defaults)
+            #expect(try String(contentsOf: command) == "foreign")
+            setup.update(true, defaults: defaults)
+            #expect(defaults.string(forKey: AIAssistantSetup.errorKey)?.contains(other.path) == true)
+            #expect(!defaults.bool(forKey: AIAssistantSetup.enabledKey))
+            #expect(files.fileExists(atPath: claude.path + "/SKILL.md"))
+            #expect(!files.fileExists(atPath: claude.path + ".trashed"))
+            try setup.configure(false)
+            #expect(try files.destinationOfSymbolicLink(atPath: other.path) == command.path)
+            try files.removeItem(at: other)
+            try Data("CleanMacOS --cli".utf8).write(to: command)
+            setup.launch(defaults: defaults)
+            try setup.configure(true)
+            #expect(files.fileExists(atPath: command.path + ".trashed"))
+            #expect(files.fileExists(atPath: claude.path + ".trashed"))
+            #expect(try files.destinationOfSymbolicLink(atPath: other.path).hasSuffix("/skills/mackit"))
+        }
+    }
+
+    @Test func refreshAndTemporaryLocations() throws {
+        try fixture { setup, defaults in
+            var moved = setup
+            for path in ["/Volumes/Disk/MacKit.app", setup.home.path + "/AppTranslocation/x/MacKit.app"] {
+                moved.bundle = URL(fileURLWithPath: path)
+                moved.launch(defaults: defaults)
+                #expect(!setup.files.fileExists(atPath: setup.home.path + "/.local"))
+                #expect(throws: AIAssistantSetup.Problem.self) { try moved.configure(true) }
+            }
+            try setup.files.createDirectory(at: setup.home.appendingPathComponent(".claude"), withIntermediateDirectories: true)
+            setup.update(true, defaults: defaults)
+            moved.bundle = setup.home.appendingPathComponent("MacKit.app")
+            try setup.files.moveItem(at: setup.bundle, to: moved.bundle)
+            try setup.files.createDirectory(at: setup.home.appendingPathComponent(".gemini"), withIntermediateDirectories: true)
+            moved.launch(defaults: defaults)
+            for folder in [".claude", ".agents"] {
+                #expect(setup.files.fileExists(atPath: setup.home.path + "/" + folder + "/skills/mackit/SKILL.md"))
+            }
+        }
+    }
+
+    @Test func history() throws {
+        try fixture { setup, _ in
+            let file = setup.home.appendingPathComponent("history")
+            for n in 1...6 {
+                let clean = CleanReport(date: .now, isDryRun: false, deleted: [], movedToTrash: [], failed: [], freed: "\(n) MB", diskFree: nil)
+                try CleanHistory.append(CleanCLI.encode(clean, pretty: false), to: file)
+            }
+            try CleanHistory.append(Data([255]), to: file)
+            let stop = StopReport(date: .now, isDryRun: false, stopped: [], failed: [.init(pid: 4, name: "Test", error: "failed")])
+            try CleanHistory.append(CleanCLI.encode(stop, pretty: false), to: file)
+            let rows = CleanHistory.recent(from: file)
+            #expect(rows.count == 5)
+            #expect(rows.first?.contains("Stopped 0 processes, 1 failed") == true)
+            #expect(rows.last?.contains("freed 3 MB") == true)
+        }
+    }
+
+    @Test func sandboxAndProcessFailures() throws {
+        for command in [CleanCommand.processes, .stop([42], isConfirmed: false), .stop([42], isConfirmed: true),
+                        .clean(.safe, isConfirmed: true), .clean(.system, isConfirmed: true), .clean(.paths(["x"]), isConfirmed: true)] {
+            #expect(throws: CleanCLIError.sandbox) { try CleanCLI.validate(command, sandboxed: true) }
+        }
+        try CleanCLI.validate(.scan, sandboxed: true)
+        try CleanCLI.validate(.clean(.safe, isConfirmed: false), sandboxed: true)
+        for status: Int32 in [0, 1] {
+            #expect(throws: CleanCLIError.processList) { try ProcessAudit.parseSamples(.init(status: status, output: "", error: "")) }
+        }
+    }
+
+    @Test func progress() {
+        let step = "Checking what is safe to remove"
+        #expect(CLIProgress.line(step, count: 120, total: 340, ticks: 82, terminal: true, dumb: false).hasSuffix("⠹ \(step), 120 of 340 (8 s)"))
+        #expect(CLIProgress.line(step, count: 0, total: 0, ticks: 0, terminal: true, dumb: true) == step + "\n")
+        #expect(CLIProgress.line(step, count: 0, total: 0, ticks: 0, terminal: false, dumb: false).isEmpty)
+    }
+}

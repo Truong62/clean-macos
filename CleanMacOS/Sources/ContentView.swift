@@ -103,6 +103,9 @@ struct ContentView: View {
             case .devTools:
                 DevToolsView()
 
+            case .aiAssistant:
+                AIAssistantView()
+
             case .aiUsage:
                 AIUsageView()
             case .homebrew:

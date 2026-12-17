@@ -16,6 +16,8 @@ struct SettingsView: View {
     var body: some View {
         if tab == .menuPanel {
             MenuPanelView()
+        } else if tab == .aiAssistant {
+            AIAssistantView()
         } else {
             ScrollView {
                 VStack(spacing: 16) {
@@ -26,7 +28,7 @@ struct SettingsView: View {
                     case .cleaning: cleaningTab
                     case .clipboard: clipboardTab
                     case .updates: updatesTab
-                    case .menuPanel: EmptyView()
+                    case .menuPanel, .aiAssistant: EmptyView()
                     }
                 }
                 .padding(20)
@@ -318,15 +320,16 @@ struct SettingsView: View {
 }
 
 enum SettingsTab: String, CaseIterable, Identifiable {
-    case general, cleaning, clipboard, updates, menuPanel
+    case general, cleaning, clipboard, aiAssistant, updates, menuPanel
 
     static let storageKey = "settings.tab"
 
     var id: String { rawValue }
-    var title: String { self == .menuPanel ? "Menu Panel" : rawValue.capitalized }
+    var title: String { self == .aiAssistant ? "AI Assistant" : self == .menuPanel ? "Menu Panel" : rawValue.capitalized }
 
     var icon: String {
         switch self {
+        case .aiAssistant: "bubble.left.fill"
         case .menuPanel: "slider.horizontal.3"
         case .general: "gearshape.fill"
         case .cleaning: "sparkles"
@@ -337,7 +340,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
     var color: Color {
         switch self {
-        case .menuPanel: .blue
+        case .aiAssistant, .menuPanel: .blue
         case .general: .gray
         case .cleaning: .green
         case .clipboard: .indigo
@@ -347,6 +350,7 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
     var subtitle: String {
         switch self {
+        case .aiAssistant: "Connect your AI apps"
         case .menuPanel: "Layout and live preview"
         case .general: "Menu bar and open at login"
         case .cleaning: "Scan scope and safety checks"

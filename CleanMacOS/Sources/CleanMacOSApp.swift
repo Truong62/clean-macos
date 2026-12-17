@@ -64,6 +64,7 @@ enum AppEntry {
         if CommandLine.arguments.contains(RecordingMCPServer.flag) {
             RecordingMCPServer.run()
         }
+        DispatchQueue.global(qos: .utility).async { AIAssistantSetup().launch() }
         CleanMacOSApp.main()
     }
 }
