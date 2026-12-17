@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MacKit — Everything your Mac needs, in one calm app</title>
-    <meta name="description" content="A free, native Mac app: clean junk and build caches, find large files, uninstall apps cleanly, record the screen, keep a clipboard history and manage ports and cron jobs.">
+    <meta name="description" content="A free, native Mac app: clean junk and build caches, find large files, uninstall apps cleanly, record the screen, keep a clipboard history and manage ports and cron jobs. Works with Claude Code and Codex, and from Terminal.">
     <meta property="og:title" content="MacKit">
     <meta property="og:description" content="Free, native Mac toolkit — disk cleaner, large files, clean uninstall, screen recorder, clipboard history, ports &amp; jobs. 100% Swift.">
     <meta property="og:url" content="https://truong62.github.io/clean-macos/">
@@ -151,6 +151,28 @@
         .shot { position: relative; }
         .shot::before { content: ""; position: absolute; inset: 10%; z-index: -1; background: var(--accent); filter: blur(90px); opacity: .35; }
 
+        .ask, .ask code { font-family: -apple-system, system-ui, sans-serif; }
+        .ask { scroll-margin-top: -24px; color: var(--muted); }
+        .ask h2 { font-size: clamp(2rem, 4.4vw, 3rem); line-height: 1.1; letter-spacing: -.03em; color: var(--ink); max-width: 760px; text-wrap: balance; }
+        .ask h2 + p { max-width: 620px; margin: 16px 0 40px; }
+        .ask h3 { font-size: 1.25rem; line-height: 1.3; color: var(--ink); margin-bottom: 20px; }
+        .ask b, .ask dt { font-weight: 700; color: var(--ink); }
+        .ask small { display: block; font-size: .84rem; }
+        .ask-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+        .ask-panel { min-width: 0; padding: 32px; border-radius: var(--radius); background: var(--bg-2); }
+        .ask-list { list-style: none; display: grid; gap: 18px; }
+        .ask-list + h3 { margin: 32px 0 8px; }
+        .ask-rows { display: grid; gap: 6px; margin: 20px 0; padding: 20px; border-radius: 12px; background: var(--bg); font-variant-numeric: tabular-nums; }
+        .ask-row { display: grid; grid-template-columns: 18px 64px 64px minmax(0, 1fr); gap: 10px; align-items: center; }
+        .ask-row i { width: 14px; height: 14px; border-radius: 4px; background: var(--faint); }
+        .ask-row.on i, .ask-row span { background: var(--violet); }
+        .ask-row span { height: 8px; border-radius: 2px; }
+        .ask-row em { font-style: normal; text-align: right; white-space: nowrap; }
+        .ask-row.on b { color: var(--ink); }
+        .ask-row b { font-weight: 400; color: inherit; overflow-wrap: anywhere; }
+        .ask-commands { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 24px; margin-bottom: 24px; }
+        .ask-commands dd { font-size: .84rem; }
+
         .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
         .feature {
             padding: 24px; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
@@ -199,6 +221,7 @@
             .showcase.flip .copy { order: 0; }
             .grid, .steps { grid-template-columns: 1fr 1fr; }
             .stats { grid-template-columns: repeat(2, 1fr); }
+            .ask-grid { grid-template-columns: 1fr; }
         }
         @media (max-width: 620px) {
             .wrap { padding: 0 16px; }
@@ -206,6 +229,10 @@
             .hero { padding-top: 120px; }
             .grid, .steps { grid-template-columns: 1fr; }
             section { padding-top: 88px; }
+            .ask-panel { padding: 24px 20px; }
+            .ask-rows { padding: 16px 12px; }
+            .ask-row { grid-template-columns: 14px 62px 32px minmax(0, 1fr); gap: 8px; }
+            .ask-commands { grid-template-columns: 1fr; }
             .window .bar { height: 24px; }
             .window .bar i { width: 9px; height: 9px; }
         }
@@ -273,6 +300,7 @@
     <div class="nav-inner">
         <a href="#" class="brand"><img src="images/icon.png" alt="">MacKit</a>
         <div class="nav-links">
+            <a href="#ai">AI &amp; Terminal</a>
             <a href="#features">Features</a>
             <a href="#install">Install</a>
             <a href="https://github.com/Truong62/clean-macos">GitHub</a>
@@ -296,7 +324,7 @@
                 Star on GitHub
             </a>
         </div>
-        <div class="meta">Latest <b id="latest-ver">release</b> · macOS 14+ · Apple Silicon &amp; Intel · ~4&nbsp;MB</div>
+        <div class="meta">Latest <b id="latest-ver">release</b> · macOS 14+ · Apple Silicon &amp; Intel · ~12&nbsp;MB</div>
 
         <div class="hero-shot reveal">
             <div class="window">
@@ -308,9 +336,64 @@
         <div class="stats reveal">
             <div class="stat"><div class="v" id="stat-dl">—</div><div class="l">Downloads</div></div>
             <div class="stat"><div class="v">60+</div><div class="l">Junk types detected</div></div>
-            <div class="stat"><div class="v">11</div><div class="l">Tools in one app</div></div>
+            <div class="stat"><div class="v">29</div><div class="l">Tools in one app</div></div>
         </div>
     </header>
+
+    <section class="ask" id="ai">
+        <h2>Ask your AI app to look after your Mac</h2>
+        <p>MacKit works with Claude Code and Codex. Say what you want in plain words. MacKit does the work and checks what is safe to remove.</p>
+        <div class="ask-grid">
+            <div class="ask-panel">
+                <h3>What you can ask</h3>
+                <ul class="ask-list">
+                    <li><b>Clean up my Mac</b><small>Removes caches and old temporary files, then asks you about the rest.</small></li>
+                    <li><b>What is slowing my Mac down?</b><small>Lists what uses the most power and memory. Nothing is stopped until you say so.</small></li>
+                    <li><b>What takes up the most space on this Mac?</b><small>Shows the biggest items that can go. Nothing is removed.</small></li>
+                </ul>
+                <h3>What stays safe</h3>
+                <p>Your AI app can’t use MacKit to remove sign-ins, personal files or code saved in git. If it’s unclear whether something can go, it moves to the Trash, and only after you pick it.</p>
+            </div>
+            <div class="ask-panel">
+                <h3>Set it up once</h3>
+                <ol class="ask-list">
+                    <li><b>1. Press Turn On</b><small>Open MacKit and choose AI Assistant. MacKit finds Claude Code and Codex by itself.</small></li>
+                    <li><b>2. Let MacKit see your whole disk</b><small>The page opens the right place in System Settings and moves on when the switch is on.</small></li>
+                    <li><b>3. Ask for the first time</b><small>Copy the first question into a new chat. The page tells you when MacKit gets it.</small></li>
+                </ol>
+                <h3>Another AI app?</h3>
+                <p>Press Save a Copy on the same page and add the saved skill to your app.</p>
+            </div>
+            <div class="ask-panel">
+                <h3>Or type mackit in Terminal</h3>
+                <p>Pick single items with the keyboard and see what each one is before it goes.</p>
+                <div role="img" aria-label="Illustration of the mackit picker: five items with their sizes, three of them picked">
+                    <div class="ask-rows" aria-hidden="true">
+                        <div class="ask-row on"><i></i><em>8.1 GB</em><span style="width:100%"></span><b>Old browser copies</b></div>
+                        <div class="ask-row on"><i></i><em>2.4 GB</em><span style="width:30%"></span><b>npm cache</b></div>
+                        <div class="ask-row on"><i></i><em>1.3 GB</em><span style="width:16%"></span><b>Go build cache</b></div>
+                        <div class="ask-row"><i></i><em>576 MB</em><span style="width:8%"></span><b>node_modules in old-site</b></div>
+                        <div class="ask-row"><i></i><em>122 MB</em><span style="width:3%"></span><b>Homebrew cleanup</b></div>
+                    </div>
+                </div>
+                <small>Sample data. Arrow keys move, space picks, Return shows a last check before anything is removed.</small>
+            </div>
+            <div class="ask-panel">
+                <h3>A command for each job</h3>
+                <dl class="ask-commands">
+                    <div><dt><code>mackit status</code></dt><dd>Disk, memory and access in one look</dd></div>
+                    <div><dt><code>mackit show</code></dt><dd>What an item is and what happens if it goes</dd></div>
+                    <div><dt><code>mackit big</code></dt><dd>Large files by size and age</dd></div>
+                    <div><dt><code>mackit uninstall</code></dt><dd>An app and the files it leaves behind</dd></div>
+                    <div><dt><code>mackit stop</code></dt><dd>Pick heavy background tasks to stop</dd></div>
+                    <div><dt><code>mackit ports</code></dt><dd>Programs other devices may reach</dd></div>
+                    <div><dt><code>mackit startup</code></dt><dd>Apps that open at login</dd></div>
+                    <div><dt><code>mackit history</code></dt><dd>What was cleaned and stopped</dd></div>
+                </dl>
+                <small>The command is ready after you open MacKit once. Needs version 1.0.68 or later. Type mackit help to see the rest.</small>
+            </div>
+        </div>
+    </section>
 
     <section id="features">
         <div class="head reveal">
