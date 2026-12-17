@@ -147,14 +147,12 @@ struct CleanAgent {
                 }
             }
             return CleanReport(
-                date: now, isDryRun: true, deleted: entries([.safe, .system]), movedToTrash: entries([.review]), failed: [],
+                date: now, isDryRun: true, deleted: entries([.system]), movedToTrash: entries([.safe, .review]), failed: [],
                 freed: nil, diskFree: ScannerService().getDiskInfo()?.freeStr)
         }
         let system = targets(.system)
         let safe = targets(.safe)
-        let review = targets(.review).flatMap { item in
-            (item.versionLink.map { [$0] } ?? []) + [item.path]
-        }
+        let review = targets(.review)
         progress?.begin("Removing items", total: safe.count + system.count + review.count)
         let removals = [cleaner.reclaim(safe, progress: progress)] + (system.isEmpty ? [] : [cleaner.deletePrivileged(system)])
         for _ in system { progress?.advance() }
@@ -165,8 +163,8 @@ struct CleanAgent {
                 path: result.path, size: formatBytes(result.size), error: result.error, name: names[result.path] ?? result.name, bytes: result.size)
         }
         return CleanReport(
-            date: now, isDryRun: false, deleted: deleted.filter(\.success).map(entry),
-            movedToTrash: trashed.filter(\.success).map(entry),
+            date: now, isDryRun: false, deleted: deleted.filter { $0.success && !$0.wasMovedToTrash }.map(entry),
+            movedToTrash: (trashed + deleted.filter { $0.wasMovedToTrash }).filter(\.success).map(entry),
             failed: (deleted + trashed).filter { !$0.success }.map(entry),
             freed: formatBytes(removals.reduce(0) { $0 + $1.totalFreed }), diskFree: ScannerService().getDiskInfo()?.freeStr)
     }

@@ -29,7 +29,7 @@ final class AppViewModel: ObservableObject {
 
     private var scanID = UUID()
     private let scanner = ScannerService()
-    private let cleaner = CleanerService()
+    private let cleaner: CleanerService
     private let probeAccess: () -> Bool
     private var pendingWork: (() async -> Void)?
 
@@ -48,10 +48,11 @@ final class AppViewModel: ObservableObject {
         return granted != nil && granted != appVersion
     }
 
-    init(probeAccess: @escaping () -> Bool = AppViewModel.probeFullDiskAccess) {
+    init(probeAccess: @escaping () -> Bool = AppViewModel.probeFullDiskAccess, cleaner: CleanerService = CleanerService()) {
+        self.cleaner = cleaner
         self.probeAccess = probeAccess
         let home = FileManager.default.homeDirectoryForCurrentUser.path
-        scanPath = (home as NSString).deletingLastPathComponent
+        scanPath = home
         refreshDiskInfo()
         checkPermission()
     }
@@ -126,7 +127,6 @@ final class AppViewModel: ObservableObject {
         !selectedArtifacts.isEmpty && !isCleaning && !isScanning
     }
 
-    /// Detailed confirmation text that calls out any commands to be run and destructive warnings.
     var cleanConfirmationMessage: String {
         let rows = allArtifacts.filter { selectedArtifacts.contains($0.id) }
         let selected = Self.removingDescendants(from: rows)
@@ -143,14 +143,14 @@ final class AppViewModel: ObservableObject {
         }
 
         if selected.contains(where: \.needsSudo) {
-            lines.append("🔑 System items selected — macOS will ask for your administrator password.")
+            lines.append("System items require a verified management action. Unsupported administrator deletion is refused.")
         }
 
         for warning in rows.compactMap({ row in row.warning.map { row.name + ": " + $0 } }) {
             lines.append("⚠️ " + warning)
         }
 
-        lines.append("This cannot be undone.")
+        lines.append("Files move to Trash after a fresh safety check. Trash still uses disk space. System-managed actions may be permanent and are reviewed separately.")
         return lines.joined(separator: "\n\n")
     }
 
@@ -197,7 +197,9 @@ final class AppViewModel: ObservableObject {
     }
 
     func requestClean() {
-        if confirmBeforeClean {
+        guard canClean else { return }
+        let selected = allArtifacts.filter { selectedArtifacts.contains($0.id) }
+        if confirmBeforeClean || selected.contains(where: { $0.scanVerdict?.tier != .safe || $0.requiresSelection || $0.isPersonalData || $0.reclaim.isCommand }) {
             showCleanConfirmation = true
         } else {
             Task { await clean() }
@@ -205,6 +207,7 @@ final class AppViewModel: ObservableObject {
     }
 
     func clean() async {
+        guard !isCleaning, !isScanning else { return }
         let selected = Self.removingDescendants(
             from: allArtifacts.filter { selectedArtifacts.contains($0.id) }
         )
@@ -255,11 +258,11 @@ final class AppViewModel: ObservableObject {
         lastCleanResult = result
         showResults = true
 
-        let freedStr = formatBytes(totalFreed)
+        let moved = formatBytes(result.totalMovedToTrash)
         if failCount > 0 {
-            statusMessage = "Cleaned \(okCount) items (\(freedStr) freed), \(failCount) failed"
+            statusMessage = "Moved \(okCount) items to Trash (\(moved)); \(failCount) kept or failed"
         } else {
-            statusMessage = "Cleaned \(okCount) items — \(freedStr) freed!"
+            statusMessage = "Moved \(okCount) items to Trash (\(moved)). Trash still uses disk space."
         }
 
         isCleaning = false
@@ -303,7 +306,10 @@ final class AppViewModel: ObservableObject {
     }
 
     func selectAll() {
-        let ids = filteredArtifacts.filter { !$0.needsSudo && !$0.isPersonalData && !$0.requiresSelection }.map(\.id)
+        let ids = filteredArtifacts.filter { item in
+            !item.needsSudo && !item.isPersonalData && !item.requiresSelection
+                && item.targets.allSatisfy { $0.scanVerdict?.tier == .safe && !$0.requiresSelection && !$0.isPersonalData && !$0.reclaim.isCommand }
+        }.map(\.id)
         selectedArtifacts.formUnion(ids)
     }
 

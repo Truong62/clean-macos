@@ -3,153 +3,58 @@ import AppKit
 
 struct CleanResultsView: View {
     @EnvironmentObject var vm: AppViewModel
-
     private var result: CleanResult? { vm.lastCleanResult }
 
-    private var sortedResults: [DeleteResult] {
-        result?.deleted.sorted { lhs, rhs in
-            if lhs.success != rhs.success { return !lhs.success }
-            return lhs.path.localizedCaseInsensitiveCompare(rhs.path) == .orderedAscending
-        } ?? []
-    }
-
     var body: some View {
-        VStack(spacing: 0) {
-            header
-            Divider()
+        VStack(alignment: .leading, spacing: 20) {
+            Text("Cleanup results").font(.system(size: 24, weight: .bold))
+            HStack(spacing: 24) {
+                metric("Moved to Trash", value: formatBytes(result?.totalMovedToTrash ?? 0))
+                metric("Observed space gain", value: result?.realFreedStr ?? "0 B")
+                metric("Completed", value: "\(result?.okCount ?? 0)")
+                metric("Kept or failed", value: "\(result?.detailedFailureCount ?? 0)")
+            }
+            Text("Trash still uses disk space. Observed space changes may also include other apps and APFS activity. MacKit never empties Trash.")
+                .font(.system(size: 12)).foregroundStyle(.secondary)
             ScrollView {
-                LazyVStack(spacing: 10) {
-                    ForEach(sortedResults) { item in
-                        resultRow(item)
+                LazyVStack(alignment: .leading, spacing: 18) {
+                    ForEach(result?.deleted ?? []) { item in
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("\(item.success ? "Completed" : "Kept or failed"): \(item.name)").fontWeight(.bold)
+                            Text(item.path).font(.system(size: 12)).textSelection(.enabled)
+                            Text(item.error ?? (item.movedToTrashBytes > 0 ? "Moved to Trash: \(formatBytes(item.movedToTrashBytes))" : "The action completed."))
+                                .font(.system(size: 12)).foregroundStyle(.secondary).textSelection(.enabled)
+                            ForEach(item.failures) { failure in
+                                Text("\(failure.path): \(failure.error ?? "Not removed")")
+                                    .font(.system(size: 12)).foregroundStyle(.secondary).textSelection(.enabled)
+                            }
+                        }
                     }
                 }
-                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Divider()
-            actions
+            HStack {
+                Button("Copy report") {
+                    guard let report = result?.plainTextReport else { return }
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(report, forType: .string)
+                }
+                Spacer()
+                Button("Done") { vm.showResults = false }.keyboardShortcut(.defaultAction)
+            }
+            Text("Items that failed remain listed with their reason. Scan again after resolving the issue.")
+                .font(.system(size: 12)).foregroundStyle(.secondary)
         }
-        .frame(minWidth: 720, idealWidth: 820, minHeight: 520, idealHeight: 640)
+        .font(.system(size: 14))
+        .padding(24)
+        .frame(minWidth: 640, idealWidth: 760, minHeight: 480, idealHeight: 600)
     }
 
-    private var header: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Clean Results")
-                .font(.title2)
-                .fontWeight(.bold)
-
-            HStack(spacing: 12) {
-                metric("Items cleaned", value: "\(result?.okCount ?? 0)", color: .green)
-                metric("Real space freed", value: result?.realFreedStr ?? "0 B", color: .blue)
-                metric("Estimated freed", value: result?.freedStr ?? "0 B", color: .purple)
-                metric("Failures", value: "\(result?.detailedFailureCount ?? 0)", color: .red)
-            }
-
-            Text("Real and estimated totals can differ because APFS snapshots and purgeable space are accounted for separately.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-        }
-        .padding(20)
-    }
-
-    private func metric(_ title: String, value: String, color: Color) -> some View {
+    private func metric(_ title: String, value: String) -> some View {
         VStack(alignment: .leading, spacing: 4) {
-            Text(value)
-                .font(.title3)
-                .fontWeight(.bold)
-                .foregroundStyle(color)
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+            Text(value).font(.system(size: 18, weight: .bold))
+            Text(title).font(.system(size: 12)).foregroundStyle(.secondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(color.opacity(0.08))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-    }
-
-    private func resultRow(_ item: DeleteResult) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: item.success ? "checkmark.circle.fill" : "xmark.circle.fill")
-                    .foregroundStyle(item.success ? .green : .red)
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack {
-                        Text(item.name)
-                            .fontWeight(.semibold)
-                        Spacer()
-                        Text(formatBytes(item.size))
-                            .fontDesign(.rounded)
-                            .foregroundStyle(.secondary)
-                    }
-                    Text(item.path)
-                        .font(.caption)
-                        .fontDesign(.monospaced)
-                        .textSelection(.enabled)
-                    if let error = item.error, !error.isEmpty {
-                        Text(error)
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                            .textSelection(.enabled)
-                    }
-                    if item.freedBytes > 0 {
-                        Text("Estimated freed: \(formatBytes(item.freedBytes))")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-            }
-
-            ForEach(item.failures) { failure in
-                HStack(alignment: .top, spacing: 8) {
-                    Image(systemName: "arrow.turn.down.right")
-                        .foregroundStyle(.secondary)
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.red)
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack {
-                            Text(failure.name)
-                                .fontWeight(.medium)
-                            Spacer()
-                            Text(formatBytes(failure.size))
-                                .foregroundStyle(.secondary)
-                        }
-                        Text(failure.path)
-                            .font(.caption)
-                            .fontDesign(.monospaced)
-                            .textSelection(.enabled)
-                        Text(failure.error ?? "Delete failed")
-                            .font(.caption)
-                            .foregroundStyle(.red)
-                            .textSelection(.enabled)
-                    }
-                }
-                .padding(.leading, 18)
-            }
-        }
-        .padding(12)
-        .background(item.success ? Color.green.opacity(0.05) : Color.red.opacity(0.06))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-    }
-
-    private var actions: some View {
-        HStack(spacing: 10) {
-            if result?.retryArtifacts.isEmpty == false {
-                Button("Retry failed as administrator") {
-                    Task { await vm.retryFailedAsAdministrator() }
-                }
-                .disabled(vm.isCleaning)
-            }
-            Spacer()
-            Button("Copy report") {
-                guard let report = result?.plainTextReport else { return }
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(report, forType: .string)
-            }
-            Button("Done") {
-                vm.showResults = false
-            }
-            .keyboardShortcut(.defaultAction)
-        }
-        .padding(16)
     }
 }

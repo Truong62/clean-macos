@@ -1,6 +1,6 @@
 import Foundation
+import Darwin
 
-/// An installed application discovered under /Applications or ~/Applications.
 struct InstalledApp: Identifiable, Hashable, Sendable {
     let id = UUID()
     let name: String
@@ -11,7 +11,6 @@ struct InstalledApp: Identifiable, Hashable, Sendable {
     static func == (lhs: InstalledApp, rhs: InstalledApp) -> Bool { lhs.id == rhs.id }
 }
 
-/// Lists installed apps and locates every file an app leaves behind, so an uninstall is complete.
 final class UninstallerService: Sendable {
 
     private static let appDirectories = ["/Applications", "/Applications/Utilities"]
@@ -31,7 +30,7 @@ final class UninstallerService: Sendable {
                 guard !seenPaths.contains(path),
                       let bundle = Bundle(path: path),
                       let bundleID = bundle.bundleIdentifier,
-                      !bundleID.hasPrefix("com.apple.") // don't offer to uninstall Apple system apps
+                      !bundleID.hasPrefix("com.apple.")
                 else { continue }
 
                 seenPaths.insert(path)
@@ -43,15 +42,48 @@ final class UninstallerService: Sendable {
         return apps.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
-    /// The app bundle plus every associated support/cache/preference/container file we can find.
+    func installedAppsSnapshot(directories: [String]? = nil) -> [InstalledApp]? {
+        let fm = FileManager.default
+        let roots = directories ?? Self.appDirectories + [fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path,
+                                                         "/System/Applications", "/System/Applications/Utilities"]
+        var apps: [InstalledApp] = []
+        for directory in roots {
+            var status = stat()
+            if lstat(directory, &status) != 0 {
+                guard errno == ENOENT else { return nil }
+                continue
+            }
+            guard status.st_mode & S_IFMT == S_IFDIR,
+                  let names = try? fm.contentsOfDirectory(atPath: directory) else { return nil }
+            for name in names {
+                let path = (directory as NSString).appendingPathComponent(name)
+                guard lstat(path, &status) == 0 else { return nil }
+                if !name.lowercased().hasSuffix(".app") {
+                    var isDirectory: ObjCBool = false
+                    fm.fileExists(atPath: path, isDirectory: &isDirectory)
+                    if isDirectory.boolValue, !roots.contains(path) { return nil }
+                    continue
+                }
+                guard status.st_mode & S_IFMT == S_IFDIR else { return nil }
+                let plist = path + "/Contents/Info.plist"
+                guard CleanerService.componentsAreSafe(CleanerService.canonicalSystemPath(plist)),
+                      lstat(plist, &status) == 0, status.st_mode & S_IFMT == S_IFREG,
+                      let data = try? Data(contentsOf: URL(fileURLWithPath: plist)),
+                      let values = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil) as? [String: Any],
+                      let identifier = values["CFBundleIdentifier"] as? String, !identifier.isEmpty else { return nil }
+                apps.append(InstalledApp(name: (name as NSString).deletingPathExtension, bundleID: identifier, path: path))
+            }
+        }
+        return apps
+    }
+
     func leftovers(for app: InstalledApp) -> [Artifact] {
         let fm = FileManager.default
         let lib = fm.homeDirectoryForCurrentUser.appendingPathComponent("Library").path
         let id = app.bundleID
         let name = app.name
 
-        // (path, description) for exact, bundle-ID / name based locations.
-        var candidates: [(String, String)] = [
+        let candidates: [(String, String)] = [
             (app.path, "Application bundle"),
             ("\(lib)/Application Support/\(id)", "Application support data"),
             ("\(lib)/Application Support/\(name)", "Application support data"),
@@ -67,14 +99,6 @@ final class UninstallerService: Sendable {
             ("\(lib)/Logs/\(name)", "Logs"),
             ("\(lib)/LaunchAgents/\(id).plist", "Launch agent"),
         ]
-
-        // Group containers are prefixed with a team ID, so match by substring.
-        let groupContainers = "\(lib)/Group Containers"
-        if let entries = try? fm.contentsOfDirectory(atPath: groupContainers) {
-            for entry in entries where entry.contains(id) {
-                candidates.append(("\(groupContainers)/\(entry)", "Group container"))
-            }
-        }
 
         var artifacts: [Artifact] = []
         var seen = Set<String>()
@@ -94,7 +118,9 @@ final class UninstallerService: Sendable {
                 size: size,
                 category: .system,
                 description: desc,
-                needsSudo: false
+                needsSudo: false,
+                scanVerdict: CleanVerdict(tier: .review, reason: "Review app data before moving it to Trash"),
+                requiresSelection: true
             ))
         }
 

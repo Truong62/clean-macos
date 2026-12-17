@@ -15,11 +15,16 @@ struct CleanDiskActionsTests {
 
     @Test func selectAllSkipsPersonalAndSystemItemsAndCleanRemovesOnlyTheSelection() async throws {
         defer { try? FileManager.default.removeItem(at: root) }
-        let build = Artifact(path: try folder("dist"), name: "dist", size: 50_000, category: .developer, description: "", needsSudo: false)
+        let build = Artifact(path: try folder("dist"), name: "dist", size: 50_000, category: .developer, description: "", needsSudo: false, scanVerdict: .init(tier: .safe, reason: "Fixture"))
         let photos = Artifact(path: try folder("Photos"), name: "Photos", size: 50_000, category: .personal, description: "",
                               needsSudo: false, isPersonalData: true)
         let logs = Artifact(path: try folder("logs"), name: "logs", size: 50_000, category: .system, description: "", needsSudo: true)
-        let vm = AppViewModel()
+        let destination = root.appendingPathComponent("trash", isDirectory: true)
+        try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+        let cleaner = CleanerService(openPaths: { [] }, trash: { source in
+            try FileManager.default.moveItem(at: source, to: destination.appendingPathComponent(source.lastPathComponent))
+        })
+        let vm = AppViewModel(probeAccess: { true }, cleaner: cleaner)
         vm.artifacts = [build, photos, logs]
 
         vm.selectAll()
@@ -31,6 +36,7 @@ struct CleanDiskActionsTests {
         #expect(vm.selectedArtifacts.isEmpty && !vm.canClean)
 
         vm.toggleSelection(build)
+        vm.artifacts[0].scanVerdict = .init(tier: .review, reason: "Explicit fixture selection")
         await vm.clean()
         #expect(!FileManager.default.fileExists(atPath: build.path))
         #expect(FileManager.default.fileExists(atPath: photos.path))
@@ -41,7 +47,7 @@ struct CleanDiskActionsTests {
     }
 
     @Test func confirmationCountsRowsAndShowsEachWarningOnce() throws {
-        let caches = (1...3).map { Artifact(path: "/x/\($0)", name: "Cache", size: 1, category: .caches, description: "", needsSudo: false, warning: "The app is running") }
+        let caches = (1...3).map { Artifact(path: "/x/\($0)", name: "Cache", size: 1, category: .caches, description: "", needsSudo: false, warning: "The app is running", scanVerdict: .init(tier: .safe, reason: "Fixture")) }
         let slack = try #require(DeepScan.group(caches, name: "Slack caches", key: "cache/Slack", detail: ""))
         let media = Artifact(path: "/x/media", name: "Telegram media", size: 1, category: .media, description: "", needsSudo: false, requiresSelection: true)
         let vm = AppViewModel()
@@ -52,6 +58,31 @@ struct CleanDiskActionsTests {
         #expect(message.contains("Reclaim 1 item,"))
         #expect(message.components(separatedBy: "The app is running").count == 2)
         #expect(message.contains("Slack caches: The app is running"))
+    }
+
+    @Test func selectAllKeepsReviewAndUnknownItemsUnselected() {
+        let safe = Artifact(path: "/fixture/cache", name: "Cache", size: 1, category: .caches, description: "", needsSudo: false,
+                            scanVerdict: .init(tier: .safe, reason: "Rebuildable"))
+        let review = Artifact(path: "/fixture/model", name: "Model", size: 1, category: .developer, description: "", needsSudo: false,
+                              scanVerdict: .init(tier: .review, reason: "Review model"))
+        let unknown = Artifact(path: "/fixture/data", name: "Data", size: 1, category: .developer, description: "", needsSudo: false)
+        let vm = AppViewModel(probeAccess: { true })
+        vm.artifacts = [safe, review, unknown]
+        vm.selectAll()
+        #expect(vm.selectedArtifacts == [safe.id])
+    }
+
+    @Test func reviewAlwaysRequiresConfirmationEvenWhenPreferenceIsOff() {
+        let item = Artifact(path: "/fixture/model", name: "Model", size: 1, category: .developer, description: "", needsSudo: false,
+                            scanVerdict: .init(tier: .review, reason: "Review model"))
+        let vm = AppViewModel(probeAccess: { true })
+        let previous = vm.confirmBeforeClean
+        defer { vm.confirmBeforeClean = previous }
+        vm.confirmBeforeClean = false
+        vm.artifacts = [item]
+        vm.selectedArtifacts = [item.id]
+        vm.requestClean()
+        #expect(vm.showCleanConfirmation)
     }
 
     @Test func scanningAMissingFolderReportsTheError() async {

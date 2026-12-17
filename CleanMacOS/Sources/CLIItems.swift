@@ -76,8 +76,8 @@ extension ScanReport.Item {
         switch tier {
         case .manual: return "MacKit will keep this item."
         case .review: return "Goes to the Trash."
-        case .system: return "Gone for good. macOS asks for a password."
-        case .safe: return "Gone for good. Apps can rebuild caches as needed."
+        case .system: return "Use a verified system-management action in Clean. Generic administrator deletion is unavailable."
+        case .safe: return "Goes to the Trash after a fresh safety check. Apps can rebuild caches as needed."
         }
     }
 

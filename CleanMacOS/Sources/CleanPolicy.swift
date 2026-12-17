@@ -42,7 +42,6 @@ enum CleanPolicy {
     static let runningReason = "The app is running"
     static let projectIdleInterval: TimeInterval = 30 * 86_400
     static let tempIdleInterval: TimeInterval = 3 * 86_400
-    static let safeCommands: Set<String> = ["brew cleanup", "docker builder prune -af", "docker image prune -f"]
     static let systemFolders = ["/Library/Caches"]
     static let sharedTempFolders = ["/private/tmp", "/private/var/tmp"]
     static let selfRebuildingFolders: Set<String> = [
@@ -128,10 +127,8 @@ enum CleanPolicy {
     }
 
     static func verdict(for artifact: Artifact, facts: ItemFacts, in context: CleanContext) -> CleanVerdict {
-        if let command = artifact.reclaim.commandString {
-            return safeCommands.contains(command)
-                ? .init(tier: .safe, reason: "Removes only outdated downloads and unused build cache")
-                : .init(tier: .manual, reason: "Runs a command that cannot be undone")
+        if artifact.reclaim.isCommand {
+            return .init(tier: .manual, reason: "Use its management tool; generic command cleanup has no verified removal outcome")
         }
         let path = normalized(artifact.path)
         let home = normalized(context.home)
@@ -162,13 +159,13 @@ enum CleanPolicy {
         }
         let parent = (path as NSString).deletingLastPathComponent
         if path.hasPrefix("/Library/Logs/DiagnosticReports/") || parent == "/Library/Logs" || (parent == "/var/log" && facts.regularFile && rotated(artifact.name)) {
-            return .init(tier: .system, reason: "Old logs, needs the macOS password window")
+            return .init(tier: .system, reason: "System logs require a verified management action; administrator deletion is unavailable")
         }
         if isDirectChild(path, of: sharedTempFolders.map(normalized) + [normalized(context.userTemp)]) {
             return tempVerdict(facts, now: context.now)
         }
         if systemFolders.contains(where: { path.hasPrefix($0 + "/") }) {
-            return .init(tier: .system, reason: "System cache, needs the macOS password window")
+            return .init(tier: .system, reason: "System cache requires a verified management action; administrator deletion is unavailable")
         }
         if isDirectChild(path, of: [normalized(context.userCache)]) { return cacheVerdict(owner: artifact.name, facts, context) }
         guard let relative, !artifact.needsSudo else { return .init(tier: .manual, reason: "Needs an administrator password") }

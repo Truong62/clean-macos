@@ -420,22 +420,12 @@ final class ScannerService: Sendable {
         return errno != ENOENT && errno != ENOTDIR
     }
 
-    // MARK: - Delete Snapshot
-
     func deleteSnapshot(date: String) throws {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/tmutil")
-        process.arguments = ["deletelocalsnapshots", date]
-        let pipe = Pipe()
-        process.standardOutput = pipe
-        process.standardError = pipe
-        try process.run()
-        process.waitUntilExit()
-        if process.terminationStatus != 0 {
-            let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            let msg = String(data: data, encoding: .utf8) ?? "Unknown error"
-            throw NSError(domain: "Scanner", code: 2, userInfo: [NSLocalizedDescriptionKey: msg.trimmingCharacters(in: .whitespacesAndNewlines)])
+        let storage = CleanSystemStorage()
+        guard let item = try storage.snapshots().first(where: { $0.name == "com.apple.TimeMachine.\(date).local" }) else {
+            throw CleanFileActionError(message: "The snapshot is no longer available. Scan again.")
         }
+        try storage.remove(item)
     }
 
     // MARK: - Helpers

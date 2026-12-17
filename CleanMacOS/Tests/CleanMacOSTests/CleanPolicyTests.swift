@@ -30,8 +30,8 @@ struct CleanPolicyTests {
         #expect(tier("~/Library/Containers/com.docker.docker/Data", isPersonalData: true) == .manual)
         #expect(tier("/var/log", needsSudo: true) == .manual)
         #expect(tier("docker", command: .command(tool: "/usr/local/bin/docker", args: ["system", "prune", "-af"])) == .manual)
-        #expect(tier("docker", command: .command(tool: "/usr/local/bin/docker", args: ["builder", "prune", "-af"])) == .safe)
-        #expect(tier("brew", command: .command(tool: "/opt/homebrew/bin/brew", args: ["cleanup"])) == .safe)
+        #expect(tier("docker", command: .command(tool: "/usr/local/bin/docker", args: ["builder", "prune", "-af"])) == .manual)
+        #expect(tier("brew", command: .command(tool: "/opt/homebrew/bin/brew", args: ["cleanup"])) == .manual)
     }
 
     @Test func signInDataIsKeptEverywhere() {

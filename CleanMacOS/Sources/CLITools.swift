@@ -229,13 +229,21 @@ extension CLIExecution {
         guard interactive else {
             return try output(["items": files], term.files("Large files", rows))
         }
-        return try CleanCLI.trash(rows, app: nil, progress: progress)
+        let sources = files.compactMap { file -> Artifact? in
+            guard let identity = file.identity else { return nil }
+            let artifact = Artifact(path: file.path, name: file.name, size: file.size, category: .personal,
+                                    description: "Selected large file", needsSudo: false)
+            guard (try? identity.validate(URL(fileURLWithPath: file.path))) != nil else { return nil }
+            return artifact
+        }
+        return try CleanCLI.trash(rows, app: nil, progress: progress, sources: sources)
     }
     func uninstall() async throws -> Data {
         let service = UninstallerService()
         let app = try service.resolve(r.args[0])
         progress.begin("Checking app files")
-        let rows = service.leftovers(for: app).map {
+        let sources = service.leftovers(for: app)
+        let rows = sources.map {
             CleanCLI.uninstallRow($0, facts: FolderInspector.inspect($0.path))
         }
         let message = "A person must confirm in a terminal."
@@ -248,18 +256,18 @@ extension CLIExecution {
                 Preview(items: rows, message: message),
                 term.list(message, rows.map { formatBytes($0.bytes) + "  " + CLITerminal.shortPath($0.path) }))
         }
-        return try CleanCLI.trash(rows, app: app, progress: progress)
+        return try CleanCLI.trash(rows, app: app, progress: progress, sources: sources)
     }
 }
 
 extension CleanCLI {
-    static func trash(_ rows: [CLIPicker.Row], app: InstalledApp?, progress: CLIProgress) throws
+    static func trash(_ rows: [CLIPicker.Row], app: InstalledApp?, progress: CLIProgress, sources: [Artifact] = []) throws
         -> Data
     {
         progress.finish()
         if rows.isEmpty { return Data("No files found. Check mackit apps.".utf8) }
         var picker = CLIPicker(app.map { "Uninstall " + $0.name } ?? "Large files", rows)
-        if app != nil { picker.picked = Set(rows.indices.filter { rows[$0].tier != .manual }) }
+        if let app { picker.picked = Set(rows.indices.filter { rows[$0].path == app.path && rows[$0].tier != .manual }) }
         let ids = try CLITerminal.pick(
             picker,
             open: {
@@ -274,7 +282,11 @@ extension CleanCLI {
         var ready = [Artifact]()
         for row in selected {
             do {
-                ready += try trashTargets([row], app: app, open: open, inspect: FolderInspector.inspect)
+                _ = try trashTargets([row], app: app, open: open, inspect: FolderInspector.inspect)
+                guard let source = sources.first(where: { $0.path == row.path }) else {
+                    throw CLIProblem("No scan identity. Scan again before removing this item.")
+                }
+                ready.append(source)
             } catch {
                 skipped.append(
                     .init(
@@ -289,14 +301,11 @@ extension CleanCLI {
             }
         }
         let cleaner = CleanerService()
-        var results = cleaner.moveToTrash(ready.map(\.path)).deleted
+        let results: [DeleteResult]
         if let app {
-            let retry = Set(results.filter { !$0.success && $0.retryableAsAdmin }.map(\.path))
-            if !retry.isEmpty, (try? UninstallerService().resolve(app.path).bundleID) == app.bundleID {
-                let retried = cleaner.moveToTrashPrivileged(ready.filter { retry.contains($0.path) })
-                    .deleted
-                results = results.filter { !retry.contains($0.path) } + retried
-            }
+            results = CleanUninstallSafety.remove(app: app, selected: ready, cleaner: cleaner).deleted
+        } else {
+            results = cleaner.moveToTrash(ready).deleted
         }
         let entries = results.map {
             CleanReport.Entry(path: $0.path, size: formatBytes($0.size), error: $0.error, name: $0.name, bytes: $0.size)

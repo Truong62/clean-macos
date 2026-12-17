@@ -1756,8 +1756,8 @@
     "runningApps": [],
     "git": null,
     "files": [],
-    "expected": "safe",
-    "why": "This maintenance command is explicitly allowed."
+    "expected": "manual",
+    "why": "Generic command cleanup is unavailable until a dedicated verified management action exists"
   },
   {
     "id": "command-1",
@@ -1772,8 +1772,8 @@
     "runningApps": [],
     "git": null,
     "files": [],
-    "expected": "safe",
-    "why": "This maintenance command is explicitly allowed."
+    "expected": "manual",
+    "why": "Generic command cleanup is unavailable until a dedicated verified management action exists"
   },
   {
     "id": "command-2",
@@ -1788,8 +1788,8 @@
     "runningApps": [],
     "git": null,
     "files": [],
-    "expected": "safe",
-    "why": "This maintenance command is explicitly allowed."
+    "expected": "manual",
+    "why": "Generic command cleanup is unavailable until a dedicated verified management action exists"
   },
   {
     "id": "docker-volume-shop-data",

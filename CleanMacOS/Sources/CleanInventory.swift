@@ -63,7 +63,10 @@ enum CleanInventory {
                 facts = inspected[artifact.path] ?? FolderInspector.inspect(artifact.path)
                 facts.isOpen = openPaths?.contains(CleanPolicy.normalized(artifact.path)) ?? true
             }
-            return CleanItem(artifact: artifact, verdict: CleanPolicy.verdict(for: artifact, facts: facts, in: context))
+            let verdict = CleanPolicy.verdict(for: artifact, facts: facts, in: context)
+            var checked = artifact
+            checked.scanVerdict = verdict
+            return CleanItem(artifact: checked, verdict: verdict)
         }
         return grouped(items, in: folders).flatMap { item -> [CleanItem] in
             guard item.verdict.tier == .review, !item.members.isEmpty else { return [item] }
@@ -142,7 +145,7 @@ enum FolderInspector {
                 size += status.st_blocks * 512
             }
             let name = String(cString: entry.fts_path + Int(entry.fts_pathlen - entry.fts_namelen))
-            if entry.fts_level == 0 { facts.isOwnedByUser = status.st_uid == getuid() }
+            if status.st_uid != getuid() { facts.isOwnedByUser = false }
             if status.st_mode & S_IFMT == S_IFSOCK { facts.hasSocket = true }
             if entry.fts_level > 0 && name == ".git" { facts.hasGitClone = true }
             if kind != FTS_D, !facts.hasSignInData, CleanPolicy.isSignInName(name.lowercased()),
@@ -157,7 +160,9 @@ enum FolderInspector {
 
 enum OpenFiles {
     static func paths() -> Set<String>? {
-        let output = CommandRunner.run("/usr/sbin/lsof", ["-nP", "-w", "-u", NSUserName(), "-Fn"]).output
+        let result = CleanStorageCommandRunner(timeout: 15).run("/usr/sbin/lsof", ["-nP", "-w", "-u", NSUserName(), "-Fn"])
+        guard result.status == 0, result.error.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        let output = result.output
         var paths: Set<String> = []
         for line in output.split(separator: "\n") where line.hasPrefix("n/") {
             var path = CleanPolicy.normalized(String(line.dropFirst()))

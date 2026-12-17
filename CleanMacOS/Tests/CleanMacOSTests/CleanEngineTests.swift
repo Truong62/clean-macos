@@ -33,36 +33,24 @@ final class CleanEngineTests: XCTestCase {
         XCTAssertFalse(ScannerService.isSafeToDelete(path: FileManager.default.homeDirectoryForCurrentUser.path))
     }
 
-    func testDirectoryWithUndeletableChildReportsPartialSuccess() throws {
+    func testTrashFailureRetainsWholeDirectoryWithoutAdminRetry() throws {
         let fm = FileManager.default
-        let root = URL(fileURLWithPath: NSTemporaryDirectory())
-            .appendingPathComponent("clean-engine-partial-\(UUID().uuidString)")
-        let deletable = root.appendingPathComponent("deletable.bin")
-        let nested = root.appendingPathComponent("nested")
-        let locked = root.appendingPathComponent("locked.bin")
-
-        try fm.createDirectory(at: nested, withIntermediateDirectories: true)
-        try Data(count: 200_000).write(to: deletable)
-        try Data(count: 200_000).write(to: nested.appendingPathComponent("inner.bin"))
-        try Data(count: 200_000).write(to: locked)
-        XCTAssertEqual(chflags(locked.path, UInt32(UF_IMMUTABLE)), 0)
-        defer {
-            chflags(locked.path, 0)
-            try? fm.removeItem(at: root)
-        }
-
-        let result = CleanerService().reclaim([artifact(root.path)])
+        let root = fm.temporaryDirectory.appendingPathComponent("clean-engine-retained-\(UUID().uuidString)")
+        let child = root.appendingPathComponent("child.bin")
+        try fm.createDirectory(at: root, withIntermediateDirectories: true)
+        try Data(count: 200_000).write(to: child)
+        defer { try? fm.removeItem(at: root) }
+        let cleaner = CleanerService(openPaths: { [] }, trash: { _ in
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES))
+        })
+        let result = cleaner.reclaim([artifact(root.path)])
         let item = try XCTUnwrap(result.deleted.first)
-
         XCTAssertFalse(item.success)
-        XCTAssertGreaterThan(item.freedBytes, 0)
-        XCTAssertEqual(result.totalFreed, item.freedBytes)
-        XCTAssertEqual(item.failures.map(\.path), [locked.path])
-        XCTAssertTrue(item.retryableAsAdmin)
-        XCTAssertEqual(result.retryArtifacts.map(\.path), [locked.path])
-        XCTAssertFalse(fm.fileExists(atPath: deletable.path))
-        XCTAssertFalse(fm.fileExists(atPath: nested.path))
-        XCTAssertTrue(fm.fileExists(atPath: locked.path))
+        XCTAssertEqual(item.freedBytes, 0)
+        XCTAssertEqual(result.totalMovedToTrash, 0)
+        XCTAssertFalse(item.retryableAsAdmin)
+        XCTAssertTrue(result.retryArtifacts.isEmpty)
+        XCTAssertTrue(fm.fileExists(atPath: child.path))
     }
 
     private func artifact(_ path: String) -> Artifact {

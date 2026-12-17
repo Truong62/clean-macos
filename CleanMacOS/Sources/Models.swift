@@ -76,7 +76,6 @@ enum ReclaimStrategy: Hashable, Sendable {
     }
 }
 
-// MARK: - Artifact
 
 struct Artifact: Identifiable, Hashable, Sendable {
     let id = UUID()
@@ -86,11 +85,8 @@ struct Artifact: Identifiable, Hashable, Sendable {
     let category: ArtifactCategory
     let description: String
     let needsSudo: Bool
-    /// How this item is reclaimed. Defaults to deleting `path`.
     var reclaim: ReclaimStrategy = .deletePath
-    /// Optional destructive-action warning shown before cleaning (e.g. "deletes ALL Docker data").
     var warning: String? = nil
-    /// User data (photos, mail, browser profiles…). Excluded from "Select All" and warned before delete.
     var isPersonalData: Bool = false
     var children: [Artifact]? = nil
     var sizeIsLowerBound: Bool = false
@@ -99,6 +95,32 @@ struct Artifact: Identifiable, Hashable, Sendable {
     var versionLink: String?
     var requiresSelection = false
     var separatelyListedBytes: Int64 = 0
+
+    let sourceIdentity: CleanSourceIdentity?
+
+    init(path: String, name: String, size: Int64, category: ArtifactCategory, description: String, needsSudo: Bool,
+         reclaim: ReclaimStrategy = .deletePath, warning: String? = nil, isPersonalData: Bool = false,
+         children: [Artifact]? = nil, sizeIsLowerBound: Bool = false, scanVerdict: CleanVerdict? = nil,
+         isGroup: Bool = false, versionLink: String? = nil, requiresSelection: Bool = false,
+         separatelyListedBytes: Int64 = 0, sourceIdentity: CleanSourceIdentity? = nil) {
+        self.path = path
+        self.name = name
+        self.size = size
+        self.category = category
+        self.description = description
+        self.needsSudo = needsSudo
+        self.reclaim = reclaim
+        self.warning = warning
+        self.isPersonalData = isPersonalData
+        self.children = children
+        self.sizeIsLowerBound = sizeIsLowerBound
+        self.scanVerdict = scanVerdict
+        self.isGroup = isGroup
+        self.versionLink = versionLink
+        self.requiresSelection = requiresSelection
+        self.separatelyListedBytes = separatelyListedBytes
+        self.sourceIdentity = sourceIdentity ?? CleanSourceIdentity.capture(path)
+    }
 
     var targets: [Artifact] { isGroup ? children ?? [] : [self] }
 
@@ -164,6 +186,8 @@ struct DeleteResult: Identifiable {
     let name: String
     let size: Int64
     let freedBytes: Int64
+    let movedToTrashBytes: Int64
+    let wasMovedToTrash: Bool
     let success: Bool
     let error: String?
     let retryableAsAdmin: Bool
@@ -174,6 +198,8 @@ struct DeleteResult: Identifiable {
         name: String,
         size: Int64,
         freedBytes: Int64? = nil,
+        movedToTrashBytes: Int64 = 0,
+        wasMovedToTrash: Bool = false,
         success: Bool,
         error: String?,
         retryableAsAdmin: Bool = false,
@@ -182,7 +208,9 @@ struct DeleteResult: Identifiable {
         self.path = path
         self.name = name
         self.size = size
-        self.freedBytes = freedBytes ?? (success ? size : 0)
+        self.freedBytes = freedBytes ?? (success && !wasMovedToTrash && movedToTrashBytes == 0 ? size : 0)
+        self.movedToTrashBytes = movedToTrashBytes
+        self.wasMovedToTrash = wasMovedToTrash || movedToTrashBytes > 0
         self.success = success
         self.error = error
         self.retryableAsAdmin = retryableAsAdmin
@@ -198,6 +226,8 @@ struct CleanResult {
     var realFreed: Int64 = 0
     var retryArtifacts: [Artifact] = []
 
+    var totalMovedToTrash: Int64 { deleted.reduce(0) { $0 + $1.movedToTrashBytes } }
+    var movedToTrashStr: String { formatBytes(totalMovedToTrash) }
     var freedStr: String { formatBytes(totalFreed) }
     var realFreedStr: String { formatBytes(realFreed) }
     var detailedFailureCount: Int {
@@ -209,7 +239,8 @@ struct CleanResult {
             "CleanMacOS clean report",
             "Items cleaned: \(okCount)",
             "Real space freed: \(realFreedStr)",
-            "Estimated freed: \(freedStr)",
+            "Permanently removed: \(freedStr)",
+            "Moved to Trash: \(movedToTrashStr)",
             "Failures: \(detailedFailureCount)",
             "",
         ]

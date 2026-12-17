@@ -29,11 +29,14 @@ struct CleanCLITests {
         try Data(count: 50_000).write(to: folder.appendingPathComponent("junk.bin"))
 
         let preview = CleanAgent().clean([item(folder.path, .safe)], isConfirmed: false)
-        #expect(preview.isDryRun && preview.deleted.map(\.path) == [folder.path])
+        #expect(preview.isDryRun && preview.movedToTrash.map(\.path) == [folder.path])
         #expect(FileManager.default.fileExists(atPath: folder.path))
 
-        let report = CleanAgent().clean([item(folder.path, .safe)], isConfirmed: true)
-        #expect(!report.isDryRun && report.deleted.map(\.path) == [folder.path] && report.failed.isEmpty)
+        let retained = folder.appendingPathExtension("retained")
+        defer { try? FileManager.default.removeItem(at: retained) }
+        let cleaner = CleanerService(openPaths: { [] }, trash: { try FileManager.default.moveItem(at: $0, to: retained) })
+        let report = CleanAgent(cleaner: cleaner).clean([item(folder.path, .safe)], isConfirmed: true)
+        #expect(!report.isDryRun && report.movedToTrash.map(\.path) == [folder.path] && report.failed.isEmpty)
         #expect(!FileManager.default.fileExists(atPath: folder.path))
     }
 

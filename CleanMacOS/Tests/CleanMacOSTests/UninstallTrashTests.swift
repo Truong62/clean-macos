@@ -5,7 +5,7 @@ import Testing
 struct UninstallTrashTests {
     private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("uninstall-\(UUID().uuidString)")
 
-    @Test func nonWritableAppBundleFailsAsRetryableAsAdmin() throws {
+    @Test func nonWritableAppBundleIsRetainedWithoutAdminFallback() throws {
         let app = folder.appendingPathComponent("Locked.app")
         try FileManager.default.createDirectory(at: app.appendingPathComponent("Contents"), withIntermediateDirectories: true)
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: app.path)
@@ -13,9 +13,11 @@ struct UninstallTrashTests {
             try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: app.path)
             try? FileManager.default.removeItem(at: folder)
         }
-        let result = CleanerService().moveToTrash([app.path])
+        let result = CleanerService(openPaths: { [] }, trash: { _ in
+            throw NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES))
+        }).moveToTrash([app.path])
         #expect(result.failCount == 1)
-        #expect(result.deleted.first?.retryableAsAdmin == true)
+        #expect(result.deleted.first?.retryableAsAdmin == false)
     }
 
     @Test func trashDestinationAvoidsExistingNames() throws {
@@ -28,9 +30,11 @@ struct UninstallTrashTests {
         #expect(taken.hasPrefix(folder.appendingPathComponent("Slack ").path) && taken.hasSuffix(".app"))
     }
 
-    @Test func privilegedTrashCommandMovesThenReturnsOwnership() {
-        let command = CleanerService.privilegedTrashCommand(path: "/Applications/It's.app",
-                                                            destination: "/Users/me/.Trash/It's.app", owner: "me")
-        #expect(command == #"/bin/mv -n '/Applications/It'\''s.app' '/Users/me/.Trash/It'\''s.app' && /usr/sbin/chown -R 'me' '/Users/me/.Trash/It'\''s.app'"#)
+    @Test func privilegedTrashRefusesWithoutVerifiedHelper() {
+        let item = Artifact(path: "/Applications/Example.app", name: "Example", size: 1, category: .personal, description: "", needsSudo: true)
+        let result = CleanerService().moveToTrashPrivileged([item])
+        #expect(result.failCount == 1)
+        #expect(result.totalFreed == 0)
+        #expect(result.deleted.first?.retryableAsAdmin == false)
     }
 }
