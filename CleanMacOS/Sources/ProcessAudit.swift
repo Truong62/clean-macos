@@ -152,12 +152,23 @@ enum ProcessAudit {
 
     static func targets(_ pids: [pid_t], samples: [AuditedProcess], context: ProcessContext, byPort: Bool) throws -> [pid_t] {
         let candidates = items(from: samples, in: context, all: true)
-        let allowed = Set(candidates.filter { $0.canStop && (byPort || !$0.concerns.isEmpty) }.map(\.pid))
-        let refused = pids.filter { !allowed.contains($0) }
-        guard !pids.isEmpty, refused.isEmpty else { throw CleanCLIError.notStoppable(refused) }
+        guard !pids.isEmpty else { throw CleanCLIError.usage }
         let targets = tree(of: pids, in: samples)
-        let protected = Set(candidates.filter { !$0.canStop }.map(\.pid)).intersection(targets)
-        guard protected.isEmpty else { throw CleanCLIError.notStoppable(protected.sorted()) }
+        for pid in targets {
+            guard let item = candidates.first(where: { $0.pid == pid }) else {
+                throw CleanCLIError.processRefusal("Task \(pid) is no longer listed.")
+            }
+            guard item.canStop else {
+                let reason: String
+                if context.ownTree.contains(pid) { reason = "belongs to this session" }
+                else if samples.first(where: { $0.pid == pid })?.user != context.user { reason = "belongs to another user" }
+                else { reason = "is protected by macOS or could not be identified" }
+                throw CleanCLIError.processRefusal("Task \(pid) \(reason).")
+            }
+            if !byPort && pids.contains(pid) && item.concerns.isEmpty {
+                throw CleanCLIError.processRefusal("Task \(pid) is not on the current list from mackit processes.")
+            }
+        }
         return targets
     }
 

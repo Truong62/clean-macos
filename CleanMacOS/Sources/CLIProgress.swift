@@ -22,7 +22,10 @@ final class CLIProgress: @unchecked Sendable {
         if dumb { return step + "\n" }
         let frames = Array("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
         let detail = total > 0 ? ", \(count) of \(total)" : ""
-        return "\r\u{1B}[2K\(frames[ticks % frames.count]) \(step)\(detail) (\(ticks / 10) s)"
+        let elapsed = " (\(ticks / 10) s)"
+        let available = CLITerminal.current.width - 2 - elapsed.count
+        let label = CLITerminal.length(step + detail) <= available ? step + detail : CLITerminal.cut(step, available)
+        return "\r\u{1B}[2K  \(frames[ticks % frames.count]) \(label)\(elapsed)"
     }
 
     func begin(_ name: String, total: Int = 0) {
@@ -49,7 +52,12 @@ final class CLIProgress: @unchecked Sendable {
 
     private func render() {
         let ticks = Int((DispatchTime.now().uptimeNanoseconds - started.uptimeNanoseconds) / 100_000_000)
-        FileHandle.standardError.write(Data(Self.line(bytes > 0 ? step + ", " + formatBytes(bytes) + " found" : step, count: count, total: total, ticks: ticks, terminal: terminal, dumb: dumb).utf8))
+        FileHandle.standardError.write(
+            Data(
+                Self.line(
+                    bytes > 0 ? step + ", " + formatBytes(bytes) + " found" : step, count: count, total: total, ticks: ticks, terminal: terminal,
+                    dumb: dumb
+                ).utf8))
     }
 
     func finish() {
@@ -75,13 +83,15 @@ enum CLIEnvironment {
         typealias Disclaim = @convention(c) (UnsafeMutablePointer<posix_spawnattr_t?>, Int32) -> Int32
         var attributes: posix_spawnattr_t?
         guard getenv("MACKIT_OWN_PERMISSION") == nil,
-              let path = Bundle.main.executablePath,
-              let symbol = dlsym(handle, "responsibility_spawnattrs_setdisclaim"),
-              posix_spawnattr_init(&attributes) == 0 else { return }
+            let path = Bundle.main.executablePath,
+            let symbol = dlsym(handle, "responsibility_spawnattrs_setdisclaim"),
+            posix_spawnattr_init(&attributes) == 0
+        else { return }
         defer { posix_spawnattr_destroy(&attributes) }
         guard posix_spawnattr_setflags(&attributes, Int16(POSIX_SPAWN_SETEXEC)) == 0,
-              unsafeBitCast(symbol, to: Disclaim.self)(&attributes, 1) == 0,
-              setenv("MACKIT_OWN_PERMISSION", "1", 1) == 0 else { return }
+            unsafeBitCast(symbol, to: Disclaim.self)(&attributes, 1) == 0,
+            setenv("MACKIT_OWN_PERMISSION", "1", 1) == 0
+        else { return }
         _ = posix_spawn(nil, path, nil, &attributes, CommandLine.unsafeArgv, environ)
     }
 }

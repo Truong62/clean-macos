@@ -34,11 +34,12 @@ enum CleanCLIError: LocalizedError, Equatable {
     case noDiskAccess
     case notInScan([String])
     case manualOnly([String])
-    case notStoppable([pid_t])
+    case processRefusal(String)
 
     var errorDescription: String? {
         switch self {
-        case .usage: """
+        case .usage:
+            """
             Usage:
               mackit scan
               mackit clean --safe | --system | --path <path> [--path <path>] [--yes]
@@ -47,11 +48,11 @@ enum CleanCLIError: LocalizedError, Equatable {
             """
         case .sandbox: "This command runs inside a sandbox, so MacKit cannot see the whole Mac. Run the same command again outside the sandbox."
         case .processList: "MacKit could not read the list of running processes. Try again outside the sandbox."
-        case .noDiskAccess: "MacKit needs Full Disk Access. Open System Settings, Privacy & Security, Full Disk Access, turn on MacKit, then try again."
+        case .noDiskAccess:
+            "MacKit needs Full Disk Access. Open System Settings, Privacy & Security, Full Disk Access, turn on MacKit, then try again."
         case .notInScan(let paths): "Not in the current scan, nothing was deleted: \(paths.joined(separator: ", "))"
         case .manualOnly(let paths): "Only a person can clean these in MacKit, nothing was deleted: \(paths.joined(separator: ", "))"
-        case .notStoppable(let pids):
-            "Not listed by mackit processes or not allowed to stop, nothing was stopped: \(pids.map(String.init).joined(separator: ", "))"
+        case .processRefusal(let reason): reason + " Nothing was stopped."
         }
     }
 }
@@ -109,6 +110,7 @@ struct CleanReport: Codable {
         let path, size: String
         let error: String?
         var name: String?
+        var bytes: Int64?
     }
 
     let date: Date
@@ -133,18 +135,23 @@ struct CleanAgent {
         return chosen
     }
 
-    func clean(_ items: [CleanItem], isConfirmed: Bool, now: Date = .now, progress: CLIProgress? = nil, names: [String:String] = [:]) -> CleanReport {
+    func clean(_ items: [CleanItem], isConfirmed: Bool, now: Date = .now, progress: CLIProgress? = nil, names: [String: String] = [:]) -> CleanReport
+    {
         let targets = { (tier: CleanTier) in items.filter { $0.verdict.tier == tier }.flatMap(\.targets) }
         guard isConfirmed else {
             let entries = { (tiers: [CleanTier]) in
                 items.filter { tiers.contains($0.verdict.tier) }.map {
-                    CleanReport.Entry(path: $0.artifact.path, size: $0.artifact.sizeHuman, error: nil, name: names[$0.artifact.path] ?? $0.artifact.name)
+                    CleanReport.Entry(
+                        path: $0.artifact.path, size: $0.artifact.sizeHuman, error: nil, name: names[$0.artifact.path] ?? $0.artifact.name,
+                        bytes: $0.artifact.size)
                 }
             }
-            return CleanReport(date: now, isDryRun: true, deleted: entries([.safe, .system]), movedToTrash: entries([.review]), failed: [],
-                               freed: nil, diskFree: ScannerService().getDiskInfo()?.freeStr)
+            return CleanReport(
+                date: now, isDryRun: true, deleted: entries([.safe, .system]), movedToTrash: entries([.review]), failed: [],
+                freed: nil, diskFree: ScannerService().getDiskInfo()?.freeStr)
         }
-        let system = targets(.system), safe = targets(.safe)
+        let system = targets(.system)
+        let safe = targets(.safe)
         let review = targets(.review).flatMap { item in
             (item.versionLink.map { [$0] } ?? []) + [item.path]
         }
@@ -153,11 +160,15 @@ struct CleanAgent {
         for _ in system { progress?.advance() }
         let trashed = cleaner.moveToTrash(review, progress: progress).deleted
         let deleted = removals.flatMap(\.deleted)
-        let entry = { (result: DeleteResult) in CleanReport.Entry(path: result.path, size: formatBytes(result.size), error: result.error, name: names[result.path] ?? result.name) }
-        return CleanReport(date: now, isDryRun: false, deleted: deleted.filter(\.success).map(entry),
-                           movedToTrash: trashed.filter(\.success).map(entry),
-                           failed: (deleted + trashed).filter { !$0.success }.map(entry),
-                           freed: formatBytes(removals.reduce(0) { $0 + $1.totalFreed }), diskFree: ScannerService().getDiskInfo()?.freeStr)
+        let entry = { (result: DeleteResult) in
+            CleanReport.Entry(
+                path: result.path, size: formatBytes(result.size), error: result.error, name: names[result.path] ?? result.name, bytes: result.size)
+        }
+        return CleanReport(
+            date: now, isDryRun: false, deleted: deleted.filter(\.success).map(entry),
+            movedToTrash: trashed.filter(\.success).map(entry),
+            failed: (deleted + trashed).filter { !$0.success }.map(entry),
+            freed: formatBytes(removals.reduce(0) { $0 + $1.totalFreed }), diskFree: ScannerService().getDiskInfo()?.freeStr)
     }
 }
 
@@ -178,25 +189,31 @@ enum CleanCLI {
                     output = try await perform(.request(request), progress: progress, readable: readable)
                 }
                 progress.finish()
-                FileHandle.standardOutput.write(output + Data("\n".utf8))
+                FileHandle.standardOutput.write((readable ? CLITerminal.indent(output) : output) + Data("\n".utf8))
                 exit(0)
             } catch {
                 progress.finish()
-                FileHandle.standardError.write(Data((error.localizedDescription.components(separatedBy: "\n").map(CLITerminal.safe).joined(separator: "\n") + "\n").utf8))
+                let text = error.localizedDescription.components(separatedBy: "\n").map(CLITerminal.safe).joined(separator: "\n")
+                let message = readable ? CLITerminal.current.problem(text, command: arguments.first ?? "") : text
+                FileHandle.standardError.write(Data((message + "\n").utf8))
                 exit(2)
             }
         }
         dispatchMain()
     }
 
-    static func perform(_ command: CleanCommand, progress: CLIProgress, readable: Bool, sandboxed: Bool = CLIEnvironment.sandboxed, useFile: URL = CleanHistory.useFile) async throws -> Data {
+    static func perform(
+        _ command: CleanCommand, progress: CLIProgress, readable: Bool, sandboxed: Bool = CLIEnvironment.sandboxed,
+        useFile: URL = CleanHistory.useFile
+    ) async throws -> Data {
         if case .request(let request) = command, request.name == "help" {
             return try await execute(request, progress: progress, readable: readable)
         }
         guard !sandboxed else { throw CleanCLIError.sandbox }
         var args: [String]
         switch command {
-        case .request(let request): let output = try await execute(request, progress: progress, readable: readable)
+        case .request(let request):
+            let output = try await execute(request, progress: progress, readable: readable)
             CleanHistory.recordUse(to: useFile)
             return output
         case .scan: args = ["scan"]
@@ -257,7 +274,8 @@ enum CleanHistory {
         date.timeStyle = .short
         var rows: [String] = []
         for line in data.split(separator: 10).reversed() {
-            let when: Date, failures: Int
+            let when: Date
+            let failures: Int
             var detail: String
             if let clean = try? decoder.decode(CleanReport.self, from: line), !clean.isDryRun {
                 let count = clean.deleted.count + clean.movedToTrash.count
@@ -271,7 +289,9 @@ enum CleanHistory {
                 detail = "Stopped \(count) \(count == 1 ? "process" : "processes")"
                 failures = stop.failed.count
                 if names { detail += "  " + (stop.stopped + stop.failed).map(\.name).joined(separator: ", ") }
-            } else { continue }
+            } else {
+                continue
+            }
             rows.append("\(date.string(from: when)), \(detail)" + (failures > 0 ? ", \(failures) failed" : ""))
             if rows.count == limit { break }
         }
@@ -289,21 +309,10 @@ enum CleanHistory {
 }
 
 enum CommandOutput {
-    static let help = """
-        mackit scan          See what takes up space and what is safe to remove.
-        mackit clean --safe  Preview cleanup. Add --yes to remove the listed items.
-        mackit processes     Find apps and tasks using power or memory.
-        mackit stop --pid N  Preview stopping a task. Add --yes to stop it.
-
-        Use --json for machine-readable output.
-        """
+    static var help: String { (try? CLIRequest(["help"]).help) ?? "" }
 
     static func readable(terminal: Bool, term: String?, json: Bool) -> Bool {
         terminal && term != "dumb" && !json
-    }
-
-    private static func column(_ size: String) -> String {
-        size.padding(toLength: 10, withPad: " ", startingAt: 0)
     }
 
     static func scan(_ report: ScanReport) -> String {
@@ -311,25 +320,18 @@ enum CommandOutput {
     }
 
     static func clean(_ report: CleanReport) -> String {
-        let count = report.deleted.count + report.movedToTrash.count
-        let summary = report.isDryRun ? "Preview: \(count) items. Nothing was removed." :
-            "Freed \(report.freed ?? "0 B"). Moved \(report.movedToTrash.count) items to the Trash."
-        let items = report.deleted.map { "Delete  \(column($0.size)) \(CLITerminal.safe($0.name ?? $0.path))" }
-            + report.movedToTrash.map { "Trash   \(column($0.size)) \(CLITerminal.safe($0.name ?? $0.path))" }
-        let failures = report.failed.map { "Failed: \($0.path)  \($0.error ?? "Could not remove item")" }
-        let next = report.isDryRun ? "To confirm, repeat this command with --yes" : "Check remaining space with mackit scan"
-        return ([summary] + items + failures + [next]).joined(separator: "\n")
+        let term = CLITerminal.current
+        return report.isDryRun ? term.preview(report, command: "") : term.results(report, before: nil)
     }
 
     static func processes(_ report: ProcessReport) -> String {
-        let items = report.items.prefix(10).map { "\($0.pid)  \($0.name)  \($0.memory)  \($0.concerns.joined(separator: ", "))" }
-        let next = report.items.contains(where: \.canStop) ? "Preview stopping a task with mackit stop --pid N, replacing N with its number." :
-            "Check again with mackit processes"
-        return (["Memory in use: \(report.memory.used) of \(report.memory.total). \(report.items.count) tasks worth checking."] + items + [next]).joined(separator: "\n")
+        CLITerminal.current.processes(report)
     }
 
     static func stop(_ report: StopReport) -> String {
-        let summary = report.isDryRun ? "Preview: \(report.stopped.count) tasks. Nothing was stopped." : "Stopped \(report.stopped.count) tasks."
+        let count = report.stopped.count
+        let tasks = "\(count) " + (count == 1 ? "task" : "tasks")
+        let summary = report.isDryRun ? "Preview. \(tasks). Nothing was stopped." : "Stopped \(tasks)."
         let items = report.stopped.map { "\($0.pid)  \($0.name)" }
         let failures = report.failed.map { "Failed: \($0.pid)  \($0.name)  \($0.error ?? "Still running")" }
         let next = report.isDryRun ? "To confirm, repeat this command with --yes" : "Check again with mackit processes"

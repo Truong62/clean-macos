@@ -219,6 +219,8 @@ struct DeepScanTests {
         #expect(!CommandOutput.readable(terminal: true, term: "dumb", json: false))
         #expect(!CommandOutput.readable(terminal: false, term: "xterm", json: false))
         #expect(!CommandOutput.readable(terminal: true, term: "xterm", json: true))
-        #expect(CommandOutput.help.split(separator: "\n").filter { $0.hasPrefix("mackit ") }.count == 4)
+        for group in ["Clean","Files and apps","Speed","More"] {
+            #expect(CommandOutput.help.components(separatedBy:"\n").contains(group))
+        }
     }
 }
