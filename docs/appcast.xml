@@ -8,6 +8,19 @@
 
     <!-- Paste new <item> blocks here when releasing (newest first) -->
     <item>
+      <title>Version 1.0.69</title>
+      <pubDate>Thu, 17 Dec 2026 16:31:06 +0700</pubDate>
+      <sparkle:version>70</sparkle:version>
+      <sparkle:shortVersionString>1.0.69</sparkle:shortVersionString>
+      <description><![CDATA[
+        <ul><li>The AI Assistant page has a new look: cards you can click to copy a question, a switch to turn it on or off, and everything in one view</li><li>Recent activity shows how much space was freed, when, and what could not be removed</li><li>Items that only went to the Trash now say so in the history</li></ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/Truong62/clean-macos/releases/download/v1.0.69/MacKit-1.0.69.dmg"
+        type="application/octet-stream"
+        sparkle:edSignature="JYNwkoAVOghgAnVjsc57sHlCZnU7aKnUA72i1PHnNcAjdH0K+nsAFUgH9rqeKD4H/31v+i0DYLVMcaSRZ8/mAw==" length="11633139" />
+    </item>
+    <item>
       <title>Version 1.0.68</title>
       <pubDate>Thu, 17 Dec 2026 14:43:02 +0700</pubDate>
       <sparkle:version>69</sparkle:version>
