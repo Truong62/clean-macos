@@ -53,6 +53,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 @main
 enum AppEntry {
     static func main() {
+        if let index = CommandLine.arguments.firstIndex(of: CleanCLI.flag) {
+            CleanCLI.run(Array(CommandLine.arguments[(index + 1)...]))
+        }
         if CommandLine.arguments.contains(PointerRecovery.flag) {
             exit(PointerRecovery.restore() ? 0 : 1)
         }

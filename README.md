@@ -130,6 +130,36 @@ Or open `CleanMacOS.xcodeproj` in Xcode and hit `Cmd + R`.
 - **System items** are removed via one `osascript ... with administrator privileges` prompt — paths are shell-quoted and gated by a safe-path check.
 - **Uninstaller and Large Files** move items to the **Trash**, so you can restore them if needed.
 
+## Command line for AI agents
+
+From **v1.0.66** Claude Code, Codex and other agents can look after the Mac through MacKit. Output is JSON, and nothing changes without `--yes`.
+
+```bash
+mackit scan                       # what can be cleaned, by tier
+mackit clean --safe --yes         # caches, old temp files, unused dependencies
+mackit clean --system --yes       # root-owned caches, macOS asks for the password
+mackit clean --path <path> --yes  # one reviewed item, moved to the Trash
+mackit processes                  # heavy, long-running or suspicious processes
+mackit stop --pid <pid> --yes     # ask a listed process to quit
+```
+
+- **Sign-ins stay**: an item that holds cookies, tokens or keychains is never cleaned.
+- **Committed code stays**: a `build`, `dist` or `vendor` folder tracked by git is never cleaned.
+- **Docker** loses only its build cache and dangling images. Containers, volumes and tagged images stay.
+- Personal data, macOS processes and the agent's own session are refused.
+- Every change is logged in `~/Library/Application Support/CleanMacOS/clean-history.jsonl`.
+
+Install the command and the skill from a clone of this repository:
+
+```bash
+mkdir -p ~/.local/bin ~/.claude/skills ~/.agents/skills
+cp CleanMacOS/scripts/mackit ~/.local/bin/
+cp -R docs/skills/mackit ~/.claude/skills/
+cp -R docs/skills/mackit ~/.agents/skills/
+```
+
+The terminal app needs **Full Disk Access**. `evals/mackit-clean` holds the test cases for the rules and for agent behaviour.
+
 ## Clipboard history
 
 MacKit records the text you copy (while it's running) so a new copy no

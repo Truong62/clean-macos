@@ -144,7 +144,7 @@ final class ProcessService: Sendable {
         }
     }
 
-    private static func processIsGone(_ pid: pid_t) -> Bool {
+    static func processIsGone(_ pid: pid_t) -> Bool {
         guard Darwin.kill(pid, 0) == -1 else { return false }
         return errno == ESRCH
     }

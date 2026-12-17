@@ -1,0 +1,141 @@
+import AppKit
+import Foundation
+
+enum CleanInventory {
+    static func load() async throws -> [CleanItem] {
+        guard AppViewModel.probeFullDiskAccess() else { throw CleanCLIError.noDiskAccess }
+        let home = FileManager.default.homeDirectoryForCurrentUser.path
+        let userTemp = darwinFolder(_CS_DARWIN_USER_TEMP_DIR), userCache = darwinFolder(_CS_DARWIN_USER_CACHE_DIR)
+        let folders = ["\(home)/Library/Caches", "\(home)/Library/Caches/Google", "\(home)/.cache", userCache, userTemp]
+            + CleanPolicy.sharedTempFolders + CleanPolicy.systemFolders
+        async let scanned = ScannerService().scan(rootPath: home).0
+        let children = folders.flatMap { folder in contents(of: folder).filter { !folders.contains($0.path) } }
+        let found = try await scanned.filter { artifact in
+            !folders.contains { isSame($0, artifact.path) } && artifact.path != "/tmp"
+                && !artifact.path.hasPrefix("\(home)/.cache/") && artifact.reclaim.commandString?.hasPrefix("docker") != true
+        }
+        let apps = NSWorkspace.shared.runningApplications.flatMap {
+            CleanPolicy.names(ofAppWith: $0.bundleIdentifier, title: $0.localizedName)
+        }
+        let context = CleanContext(home: home, userTemp: userTemp, userCache: userCache, runningApps: Set(apps), now: .now,
+                                   project: GitProject.state(of:))
+        let openPaths = OpenFiles.paths()
+        let items = (found + children + DockerCache.artifacts()).map { artifact in
+            CleanItem(artifact: artifact, verdict: CleanPolicy.verdict(for: artifact, facts: facts(of: artifact, open: openPaths), in: context))
+        }
+        return grouped(items, in: folders).sorted { $0.artifact.size > $1.artifact.size }
+    }
+
+    static func grouped(_ items: [CleanItem], in folders: [String]) -> [CleanItem] {
+        let isLarge = { (item: CleanItem) in item.artifact.size >= CleanAgent.minBytes || item.artifact.reclaim.isCommand }
+        let small = Dictionary(grouping: items.filter { !isLarge($0) && [.safe, .system].contains($0.verdict.tier) }) {
+            ($0.artifact.path as NSString).deletingLastPathComponent
+        }
+        return items.filter(isLarge) + folders.compactMap { folder in
+            guard let members = small[folder], let first = members.first else { return nil }
+            let size = members.reduce(0) { $0 + $1.artifact.size }
+            let artifact = Artifact(path: "\(folder)/*", name: "Small items", size: size, category: first.artifact.category,
+                                    description: "\(members.count) small items", needsSudo: first.artifact.needsSudo)
+            return CleanItem(artifact: artifact, verdict: first.verdict, members: members.map(\.artifact))
+        }
+    }
+
+    private static func contents(of folder: String) -> [Artifact] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
+        return names.map { name in
+            let path = "\(folder)/\(name)"
+            var isDirectory: ObjCBool = false
+            FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory)
+            let size = isDirectory.boolValue ? ScannerService.calculateDirSize(path: path, timeout: 30) : ScannerService.physicalSize(path: path)
+            return Artifact(path: path, name: name, size: size, category: .system, description: "Inside \(folder)",
+                            needsSudo: CleanPolicy.systemFolders.contains(folder))
+        }
+    }
+
+    private static func facts(of artifact: Artifact, open: Set<String>) -> ItemFacts {
+        guard !artifact.reclaim.isCommand, ScannerService.patternMap()[artifact.name] == nil else { return ItemFacts() }
+        var facts = FolderInspector.inspect(artifact.path)
+        facts.isOpen = open.contains(CleanPolicy.normalized(artifact.path))
+        return facts
+    }
+
+    private static func isSame(_ lhs: String, _ rhs: String) -> Bool {
+        CleanPolicy.normalized(lhs) == CleanPolicy.normalized(rhs)
+    }
+
+    private static func darwinFolder(_ name: Int32) -> String {
+        var buffer = [CChar](repeating: 0, count: Int(PATH_MAX))
+        confstr(name, &buffer, buffer.count)
+        return (String(cString: buffer) as NSString).standardizingPath
+    }
+}
+
+enum FolderInspector {
+    static func inspect(_ path: String) -> ItemFacts {
+        var facts = ItemFacts()
+        let parent = (path as NSString).deletingLastPathComponent
+        var arguments: [UnsafeMutablePointer<CChar>?] = [strdup(path), nil]
+        defer { free(arguments[0]) }
+        guard let tree = fts_open(&arguments, FTS_PHYSICAL | FTS_NOCHDIR, nil) else { return ItemFacts(isUnreadable: true) }
+        defer { fts_close(tree) }
+        while let entry = fts_read(tree)?.pointee {
+            let kind = Int32(entry.fts_info)
+            if kind == FTS_DP { continue }
+            guard ![FTS_DNR, FTS_ERR, FTS_NS].contains(kind), let status = entry.fts_statp?.pointee else {
+                facts.isUnreadable = true
+                continue
+            }
+            let relative = String(String(cString: entry.fts_path).dropFirst(parent.count + 1))
+            if entry.fts_level == 0 { facts.isOwnedByUser = status.st_uid == getuid() }
+            if status.st_mode & S_IFMT == S_IFSOCK { facts.hasSocket = true }
+            if relative.hasSuffix("/.git") { facts.hasGitClone = true }
+            if kind != FTS_D, CleanPolicy.isSignInFile(relative) {
+                facts.hasSignInData = true
+            }
+            facts.lastChange = max(facts.lastChange, Date(timeIntervalSince1970: TimeInterval(status.st_mtimespec.tv_sec)))
+        }
+        return facts
+    }
+}
+
+enum OpenFiles {
+    static func paths() -> Set<String> {
+        let output = CommandRunner.run("/usr/sbin/lsof", ["-nP", "-w", "-u", NSUserName(), "-Fn"]).output
+        var paths: Set<String> = []
+        for line in output.split(separator: "\n") where line.hasPrefix("n/") {
+            var path = CleanPolicy.normalized(String(line.dropFirst()))
+            while path.count > 1, paths.insert(path).inserted { path = (path as NSString).deletingLastPathComponent }
+        }
+        return paths
+    }
+}
+
+enum DockerCache {
+    static func artifacts() -> [Artifact] {
+        let docker = DockerService()
+        guard let tool = docker.dockerBinary(), let usage = docker.usage() else { return [] }
+        let dangling = CommandRunner.run(tool, ["images", "-f", "dangling=true", "--format", "{{.Size}}"]).output
+            .split(separator: "\n").reduce(Int64(0)) { $0 + DockerService.parseSize(String($1)) }
+        return [("Docker build cache", usage.buildCacheReclaimable, ["builder", "prune", "-af"]),
+                ("Docker dangling images", dangling, ["image", "prune", "-f"])].filter { $0.1 > 0 }.map { name, size, arguments in
+            let command = ReclaimStrategy.command(tool: tool, args: arguments)
+            return Artifact(path: command.commandString ?? name, name: name, size: size, category: .developer,
+                            description: "Keeps containers, volumes and tagged images", needsSudo: false, reclaim: command)
+        }
+    }
+}
+
+enum GitProject {
+    static func state(of path: String) -> ProjectState? {
+        let parent = (path as NSString).deletingLastPathComponent
+        let git = { (arguments: [String]) in CommandRunner.run("/usr/bin/git", ["-C", parent] + arguments) }
+        let index = git(["rev-parse", "--path-format=absolute", "--git-path", "index"])
+        guard index.status == 0,
+              let lastUsed = try? FileManager.default.attributesOfItem(
+                atPath: index.output.trimmingCharacters(in: .newlines))[.modificationDate] as? Date
+        else { return nil }
+        let tracked = git(["ls-files", "--", path])
+        return ProjectState(hasTrackedFiles: tracked.status != 0 || !tracked.output.isEmpty,
+                            isIgnored: git(["check-ignore", "-q", path]).status == 0, lastUsed: lastUsed)
+    }
+}
