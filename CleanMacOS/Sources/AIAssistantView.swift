@@ -1,6 +1,6 @@
 import SwiftUI
 
-struct AssistantAction: View {
+private struct AssistantAction: View {
     let title: String
     let detail: String
     let action: () -> Void
@@ -20,27 +20,22 @@ struct AssistantInvitation: View {
     let open: () -> Void
     @AppStorage(AIAssistantSetup.enabledKey) private var enabled = false
     @AppStorage("aiAssistant.dismissed") private var dismissed = false
-    @State private var firstApp: String?
+    let firstApp: String
 
     var body: some View {
-        Group {
-            if !enabled, !dismissed, let firstApp {
-                VStack(alignment: .leading, spacing: 10) {
-                    Text("You use \(firstApp). Let it look after this Mac.").bold()
-                    Text("Ask it to clean up or to find what slows your Mac down.")
-                    HStack(alignment: .top, spacing: 32) {
-                        AssistantAction(title: "Set Up", detail: "Open AI Assistant.", action: open)
-                        AssistantAction(title: "Not Now", detail: "Hide this suggestion for good.") { dismissed = true }
-                    }
+        if !enabled, !dismissed {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("You use \(firstApp). Let it look after this Mac.").bold()
+                Text("Ask it to clean up or to find what slows your Mac down.")
+                HStack(alignment: .top, spacing: 32) {
+                    AssistantAction(title: "Set Up", detail: "Open AI Assistant.", action: open)
+                    AssistantAction(title: "Not Now", detail: "Hide this suggestion for good.") { dismissed = true }
                 }
-                .padding()
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
-            } else {
-                Color.clear.frame(height: 0)
             }
+            .padding()
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.accentColor.opacity(0.08), in: RoundedRectangle(cornerRadius: 12))
         }
-        .onAppear { firstApp = AIAssistantSetup().apps.first }
     }
 }
 
@@ -48,7 +43,8 @@ struct AIAssistantView: View {
     @EnvironmentObject private var model: AppViewModel
     @AppStorage(AIAssistantSetup.enabledKey) private var enabled = false
     @AppStorage(AIAssistantSetup.errorKey) private var problem = ""
-    @State private var apps = AIAssistantSetup().apps
+    @AppStorage(AIAssistantSetup.commandErrorKey) private var commandProblem = ""
+    @State private var apps: [String] = []
     @State private var recent: [String] = []
     @State private var ready = false
     @State private var message = ""
@@ -64,6 +60,7 @@ struct AIAssistantView: View {
             VStack(alignment: .leading, spacing: 18) {
                 Text("AI Assistant").font(.title.bold())
                 Text("Ask your AI app to clean this Mac or find what slows it down. You say it in plain words, MacKit does the work safely.")
+                if !commandProblem.isEmpty { Text(commandProblem).bold().textSelection(.enabled) }
                 if !problem.isEmpty { Text(problem).bold().textSelection(.enabled) }
                 if apps.isEmpty {
                     Text("No AI app found yet. MacKit works with Claude Code, Codex, Gemini CLI and GitHub Copilot. Install one, then come back to this page.")

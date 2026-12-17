@@ -1,6 +1,6 @@
 import Foundation
 
-final class CLIProgress {
+final class CLIProgress: @unchecked Sendable {
     private let queue = DispatchQueue(label: "mackit.progress")
     private let started = DispatchTime.now()
     private let terminal: Bool

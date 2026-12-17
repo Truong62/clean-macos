@@ -106,6 +106,7 @@ struct AIAssistantTests {
             try files.createSymbolicLink(atPath: other.path, withDestinationPath: command.path)
             setup.launch(defaults: defaults)
             #expect(try String(contentsOf: command) == "foreign")
+            #expect(defaults.string(forKey: AIAssistantSetup.commandErrorKey)?.contains(command.path) == true)
             setup.update(true, defaults: defaults)
             #expect(defaults.string(forKey: AIAssistantSetup.errorKey)?.contains(other.path) == true)
             #expect(!defaults.bool(forKey: AIAssistantSetup.enabledKey))
@@ -141,6 +142,45 @@ struct AIAssistantTests {
             for folder in [".claude", ".agents"] {
                 #expect(setup.files.fileExists(atPath: setup.home.path + "/" + folder + "/skills/mackit/SKILL.md"))
             }
+        }
+    }
+
+    @Test func updateAtSameLocationAndFailedRefresh() throws {
+        try fixture { setup, defaults in
+            let files = setup.files
+            try files.createDirectory(at: setup.home.appendingPathComponent(".codex"), withIntermediateDirectories: true)
+            setup.update(true, defaults: defaults)
+            let old = setup.home.appendingPathComponent("previous.app")
+            try files.moveItem(at: setup.bundle, to: old)
+            try files.copyItem(at: old, to: setup.bundle)
+            let content = Data("updated".utf8)
+            try content.write(to: setup.bundle.appendingPathComponent("Contents/Resources/skills/mackit/SKILL.md"))
+            setup.launch(defaults: defaults)
+            let agents = setup.home.appendingPathComponent(".agents/skills/mackit")
+            #expect(try Data(contentsOf: agents.appendingPathComponent("SKILL.md")) == content)
+            #expect(files.isExecutableFile(atPath: setup.home.path + "/.local/bin/mackit"))
+            try files.createDirectory(at: setup.home.appendingPathComponent(".claude"), withIntermediateDirectories: true)
+            try files.removeItem(at: agents)
+            try content.write(to: agents)
+            setup.launch(defaults: defaults)
+            #expect(defaults.bool(forKey: AIAssistantSetup.enabledKey))
+            #expect(defaults.string(forKey: AIAssistantSetup.errorKey)?.contains(agents.path) == true)
+            #expect(!files.fileExists(atPath: setup.home.path + "/.claude/skills/mackit"))
+            #expect(try Data(contentsOf: agents) == content)
+        }
+    }
+
+    @Test func combinedWalkMatchesAllocatedSize() throws {
+        try fixture { setup, _ in
+            let folder = setup.home.appendingPathComponent("sample")
+            let nested = folder.appendingPathComponent("nested/.git")
+            try setup.files.createDirectory(at: nested, withIntermediateDirectories: true)
+            try Data(count: 32_000).write(to: nested.appendingPathComponent("Cookies"))
+            try setup.files.createSymbolicLink(at: folder.appendingPathComponent("alias"), withDestinationURL: nested)
+            let result = FolderInspector.measure(folder.path)
+            #expect(result.facts.hasGitClone)
+            #expect(result.facts.hasSignInData)
+            #expect(result.size == ScannerService.calculateDirSize(path: folder.path))
         }
     }
 

@@ -2,6 +2,7 @@ import Foundation
 
 struct AIAssistantSetup {
     static let enabledKey = "aiAssistant.enabled"
+    static let commandErrorKey = "aiAssistant.commandError"
     static let errorKey = "aiAssistant.error"
     private static let lock = NSLock()
 
@@ -17,12 +18,24 @@ struct AIAssistantSetup {
     func launch(defaults: UserDefaults = .standard) {
         guard !temporary else { return }
         let local = home.appendingPathComponent(".local/bin")
-        try? change([(local.appendingPathComponent("mackit"), "mackit")], enabled: true)
+        var failures: [String] = []
+        func install(in folder: URL) {
+            do {
+                try change([(folder.appendingPathComponent("mackit"), "mackit")], enabled: true)
+            } catch {
+                failures.append(error.localizedDescription)
+            }
+        }
+        install(in: local)
         if let bin = shared.first(where: { folder in
             var directory: ObjCBool = false
             return files.fileExists(atPath: folder.path, isDirectory: &directory) && directory.boolValue && files.isWritableFile(atPath: folder.path)
         }) {
-            try? change([(bin.appendingPathComponent("mackit"), "mackit")], enabled: true)
+            install(in: bin)
+        }
+        let problem = failures.first ?? ""
+        if problem != (defaults.string(forKey: Self.commandErrorKey) ?? "") {
+            defaults.set(problem, forKey: Self.commandErrorKey)
         }
         update(true, refreshing: true, defaults: defaults)
     }
@@ -91,8 +104,8 @@ struct AIAssistantSetup {
             if refreshing && !defaults.bool(forKey: Self.enabledKey) { return }
             do {
                 try configure(enabled)
-                defaults.set(enabled, forKey: Self.enabledKey)
-                defaults.removeObject(forKey: Self.errorKey)
+                if !refreshing { defaults.set(enabled, forKey: Self.enabledKey) }
+                if defaults.object(forKey: Self.errorKey) != nil { defaults.removeObject(forKey: Self.errorKey) }
             } catch {
                 defaults.set(error.localizedDescription, forKey: Self.errorKey)
             }

@@ -75,7 +75,13 @@ enum CleanPolicy {
     static func isSignInFile(_ relativePath: String) -> Bool {
         let parts = relativePath.lowercased().split(separator: "/").map(String.init)
         guard let name = parts.last, !parts.dropLast().contains("node_modules") else { return false }
-        return signInFiles.contains(name) || signInExtensions.contains((name as NSString).pathExtension)
+        return isSignInName(name)
+    }
+
+    static func isSignInName(_ name: String) -> Bool {
+        if signInFiles.contains(name) { return true }
+        guard let dot = name.lastIndex(of: "."), dot != name.startIndex else { return false }
+        return signInExtensions.contains(String(name[name.index(after: dot)...]))
     }
 
     static func verdict(for artifact: Artifact, facts: ItemFacts, in context: CleanContext) -> CleanVerdict {

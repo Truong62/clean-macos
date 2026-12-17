@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import os
 
 enum CleanInventory {
     static func load(progress: CLIProgress) async throws -> [CleanItem] {
@@ -7,11 +8,38 @@ enum CleanInventory {
         let userTemp = darwinFolder(_CS_DARWIN_USER_TEMP_DIR), userCache = darwinFolder(_CS_DARWIN_USER_CACHE_DIR)
         let folders = ["\(home)/Library/Caches", "\(home)/Library/Caches/Google", "\(home)/.cache", userCache, userTemp]
             + CleanPolicy.sharedTempFolders + CleanPolicy.systemFolders
-        async let scanned = ScannerService().scan(rootPath: home).0
-        let children = folders.flatMap { folder in contents(of: folder).filter { !folders.contains($0.path) } }
+        let observations = OSAllocatedUnfairLock(initialState: [String: ItemFacts]())
+        let excluded: @Sendable (String) -> Bool = { path in
+            folders.contains { isSame($0, path) } || path == "/tmp" || path.hasPrefix("\(home)/.cache/")
+        }
+        let patterns = ScannerService.patternMap()
+        async let docker = DockerCache.artifacts()
+        async let scanned = ScannerService().scan(rootPath: home, fixedSize: { artifact in
+            if excluded(artifact.path) { return 0 }
+            if artifact.isPersonalData { return nil }
+            let result = FolderInspector.measure(artifact.path)
+            observations.withLock { $0[artifact.path] = result.facts }
+            return result.size
+        }).0
+        let paths = folders.flatMap { folder in contents(of: folder).filter { !folders.contains($0.path) } }
+        let children = parallelMap(paths) { item in
+            var child = item
+            if patterns[item.name] == nil {
+                let result = FolderInspector.measure(item.path)
+                observations.withLock { $0[item.path] = result.facts }
+                child.size = result.size
+            } else {
+                var directory: ObjCBool = false
+                FileManager.default.fileExists(atPath: item.path, isDirectory: &directory)
+                child.size = directory.boolValue ? ScannerService.calculateDirSize(path: item.path, timeout: 30)
+                    : ScannerService.physicalSize(path: item.path)
+            }
+            return child
+        }
         let found = try await scanned.filter { artifact in
-            !folders.contains { isSame($0, artifact.path) } && artifact.path != "/tmp"
-                && !artifact.path.hasPrefix("\(home)/.cache/") && artifact.reclaim.commandString?.hasPrefix("docker") != true
+            guard !excluded(artifact.path), artifact.reclaim.commandString?.hasPrefix("docker") != true else { return false }
+            return artifact.size >= CleanAgent.minBytes || artifact.reclaim.isCommand
+                || folders.contains((artifact.path as NSString).deletingLastPathComponent)
         }
         let apps = NSWorkspace.shared.runningApplications.flatMap {
             CleanPolicy.names(ofAppWith: $0.bundleIdentifier, title: $0.localizedName)
@@ -19,35 +47,37 @@ enum CleanInventory {
         let context = CleanContext(home: home, userTemp: userTemp, userCache: userCache, runningApps: Set(apps), now: .now,
                                    project: GitProject.state(of:))
         let openPaths = OpenFiles.paths()
-        let artifacts = found + children + DockerCache.artifacts()
-        let patterns = ScannerService.patternMap()
+        let artifacts = await found + children + docker
+        let inspected = observations.withLock { $0 }
+        progress.begin("Checking what is safe to remove", total: artifacts.count)
+        let items = parallelMap(artifacts) { artifact in
+            defer { progress.advance() }
+            var facts = ItemFacts()
+            if !artifact.isPersonalData, !artifact.reclaim.isCommand, patterns[artifact.name] == nil {
+                facts = inspected[artifact.path] ?? FolderInspector.inspect(artifact.path)
+                facts.isOpen = openPaths.contains(CleanPolicy.normalized(artifact.path))
+            }
+            return CleanItem(artifact: artifact, verdict: CleanPolicy.verdict(for: artifact, facts: facts, in: context))
+        }
+        return grouped(items, in: folders).sorted { $0.artifact.size > $1.artifact.size }
+    }
+
+    private static func parallelMap<T>(_ inputs: [Artifact], transform: (Artifact) -> T) -> [T] {
         let lock = NSLock()
         var next = 0
-        var items = [CleanItem?](repeating: nil, count: artifacts.count)
-        progress.begin("Checking what is safe to remove", total: artifacts.count)
-        DispatchQueue.concurrentPerform(iterations: min(12, artifacts.count)) { _ in
+        var results = [T?](repeating: nil, count: inputs.count)
+        DispatchQueue.concurrentPerform(iterations: min(12, inputs.count)) { _ in
             while true {
-                let index = lock.withLock { defer { next += 1 }; return next }
-                guard index < artifacts.count else { return }
-                autoreleasepool {
-                    var artifact = artifacts[index]
-                    var facts = ItemFacts()
-                    let child = found.count..<(found.count + children.count) ~= index
-                    if !artifact.reclaim.isCommand, patterns[artifact.name] == nil {
-                        let inspection = FolderInspector.measure(artifact.path)
-                        facts = inspection.facts
-                        facts.isOpen = openPaths.contains(CleanPolicy.normalized(artifact.path))
-                        if child { artifact.size = inspection.size }
-                    } else if child {
-                        artifact.size = ScannerService.calculateDirSize(path: artifact.path, timeout: 30)
-                    }
-                    let verdict = CleanPolicy.verdict(for: artifact, facts: facts, in: context)
-                    lock.withLock { items[index] = CleanItem(artifact: artifact, verdict: verdict) }
-                    progress.advance()
+                let index = lock.withLock {
+                    defer { next += 1 }
+                    return next
                 }
+                guard index < inputs.count else { return }
+                let value = autoreleasepool { transform(inputs[index]) }
+                lock.withLock { results[index] = value }
             }
         }
-        return grouped(items.compactMap { $0 }, in: folders).sorted { $0.artifact.size > $1.artifact.size }
+        return results.compactMap { $0 }
     }
 
     static func grouped(_ items: [CleanItem], in folders: [String]) -> [CleanItem] {
@@ -115,7 +145,7 @@ enum FolderInspector {
             if entry.fts_level == 0 { facts.isOwnedByUser = status.st_uid == getuid() }
             if status.st_mode & S_IFMT == S_IFSOCK { facts.hasSocket = true }
             if entry.fts_level > 0 && name == ".git" { facts.hasGitClone = true }
-            if kind != FTS_D, !facts.hasSignInData, CleanPolicy.isSignInFile(name),
+            if kind != FTS_D, !facts.hasSignInData, CleanPolicy.isSignInName(name.lowercased()),
                CleanPolicy.isSignInFile(String(String(cString: entry.fts_path).dropFirst(parent.count + 1))) {
                 facts.hasSignInData = true
             }

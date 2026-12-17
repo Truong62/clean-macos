@@ -9,6 +9,7 @@ struct HomeView: View {
     @StateObject private var monitor = SystemMonitor()
     @State private var cpuHistory: [Double] = []
     @State private var memoryHistory: [Double] = []
+    @State private var assistantApp: String?
     @State private var portCount: Int?
     @State private var jobCount: Int?
     @State private var startupMissing: Int?
@@ -28,7 +29,9 @@ struct HomeView: View {
         ScrollView {
             VStack(spacing: 18) {
                 hero.homeAppear(0)
-                AssistantInvitation { navigate(.aiAssistant) }
+                if let assistantApp {
+                    AssistantInvitation(open: { navigate(.aiAssistant) }, firstApp: assistantApp)
+                }
                 vitals.homeAppear(1)
                 cleanableCard.homeAppear(2)
                 toolsGrid.homeAppear(3)
@@ -42,7 +45,10 @@ struct HomeView: View {
         .sheet(isPresented: $vm.showResults) {
             CleanResultsView().environmentObject(vm)
         }
-        .onAppear { monitor.startPublishing(interval: Self.sampleInterval) }
+        .onAppear {
+            assistantApp = AIAssistantSetup().apps.first
+            monitor.startPublishing(interval: Self.sampleInterval)
+        }
         .onDisappear { monitor.stopSampling() }
         .onReceive(monitor.$cpuUsage) { cpuHistory = Self.append($0, to: cpuHistory) }
         .onReceive(monitor.$memPercent) { memoryHistory = Self.append($0, to: memoryHistory) }

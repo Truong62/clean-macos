@@ -215,10 +215,10 @@ enum ProcessAudit {
     private static func samples() throws -> [AuditedProcess] {
         let result = CommandRunner.run("/bin/ps", ["-Aww", "-o", "pid=,ppid=,user=,%cpu=,rss=,etime=,time=,args="])
         return try parseSamples(result).map { sample in
-                var sample = sample
-                sample.executable = SecurityScan.executablePath(sample.pid) ?? ""
-                sample.memoryBytes = footprint(sample.pid) ?? sample.memoryBytes
-                return sample
+            var sample = sample
+            sample.executable = SecurityScan.executablePath(sample.pid) ?? ""
+            sample.memoryBytes = footprint(sample.pid) ?? sample.memoryBytes
+            return sample
         }
     }
 

@@ -32,6 +32,7 @@ final class ScannerService: Sendable {
 
 
     func scan(rootPath: String, maxDepth: Int = 10, skipHidden: Bool = true,
+              fixedSize: (@Sendable (Artifact) -> Int64?)? = nil,
               onInitialResults: (@Sendable ([Artifact], DiskInfo?, [Snapshot]) async -> Void)? = nil) async throws -> ([Artifact], DiskInfo?, [Snapshot]) {
         let absRoot = (rootPath as NSString).standardizingPath
 
@@ -41,7 +42,7 @@ final class ScannerService: Sendable {
         }
 
         async let devArtifacts = scanDevArtifacts(root: absRoot, maxDepth: maxDepth, skipHidden: skipHidden)
-        async let fixedArtifacts = scanFixedPaths()
+        async let fixedArtifacts = scanFixedPaths(size: fixedSize)
         async let dockerArtifacts = scanDocker()
         async let brewArtifacts = scanHomebrew()
         async let snapshotList = detectSnapshots()
@@ -137,7 +138,7 @@ final class ScannerService: Sendable {
     }
 
 
-    private func scanFixedPaths() async -> [Artifact] {
+    private func scanFixedPaths(size: (@Sendable (Artifact) -> Int64?)?) async -> [Artifact] {
         let fixedPaths = Self.macOSFixedPaths() + discoveredFixedPaths()
 
         return await withCheckedContinuation { continuation in
@@ -157,13 +158,18 @@ final class ScannerService: Sendable {
                     var isDir: ObjCBool = false
                     guard fm.fileExists(atPath: fp.path, isDirectory: &isDir) else { return }
 
-                    let artifact = Self.measureArtifact(Artifact(
+                    var artifact = Artifact(
                         path: fp.path, name: fp.name, size: 0,
                         category: fp.category, description: fp.description,
                         needsSudo: fp.needsSudo,
                         warning: fp.warning,
                         isPersonalData: fp.isPersonalData
-                    ), isDirectory: isDir.boolValue, timeout: 120)
+                    )
+                    if let bytes = size?(artifact) {
+                        artifact.size = bytes
+                    } else {
+                        artifact = Self.measureArtifact(artifact, isDirectory: isDir.boolValue, timeout: 120)
+                    }
                     guard artifact.size >= 1_048_576 else { return }
 
                     lock.lock()
