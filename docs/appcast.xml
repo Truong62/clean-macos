@@ -7,6 +7,19 @@
     <language>en</language>
 
     <item>
+      <title>Version 1.0.72</title>
+      <pubDate>Fri, 18 Dec 2026 10:26:48 +0700</pubDate>
+      <sparkle:version>73</sparkle:version>
+      <sparkle:shortVersionString>1.0.72</sparkle:shortVersionString>
+      <description><![CDATA[
+        <ul><li>The Clean page is redesigned: each tab is a clear panel, and every item shows its size and whether it can be removed</li><li>Worktrees scans your whole home folder with nothing to type, and finds worktrees made by Claude Code, Codex and Orca</li><li>Old Claude Code chat history from ~/.claude/projects is listed, and projects used in the last day are kept</li><li>Search boxes and category labels are simpler</li></ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/Truong62/clean-macos/releases/download/v1.0.72/MacKit-1.0.72.dmg"
+        type="application/octet-stream"
+        sparkle:edSignature="uXacxyje/+krXxSJy0YGT7xJwtdxHZgVQxvyZ9IOi9HGMDBTBfc/1/zpIhalcEInLVEo7ByQbeNMCrRTeMSSBA==" length="11619851" />
+    </item>
+    <item>
       <title>Version 1.0.71</title>
       <pubDate>Fri, 18 Dec 2026 09:10:33 +0700</pubDate>
       <sparkle:version>72</sparkle:version>
