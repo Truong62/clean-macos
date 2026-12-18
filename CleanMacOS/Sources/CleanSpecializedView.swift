@@ -164,7 +164,7 @@ struct CleanSpecializedView: View {
                 }
             }
             if !model.projects.isEmpty {
-                PagePanel(title: "Claude Code projects", detail: "\(model.projects.count) projects, \(formatBytes(model.projects.reduce(0) { $0 + $1.artifact.size })) of chat history. A removed project can no longer be resumed in Claude Code. Projects used in the last day are kept.", fills: false) {
+                PagePanel(title: "Claude Code projects", detail: "\(model.projects.count == 1 ? "1 project" : "\(model.projects.count) projects"), \(formatBytes(model.projects.reduce(0) { $0 + $1.artifact.size })) of chat history. A removed project can no longer be resumed in Claude Code. Projects used in the last day are kept.", fills: false) {
                     rows {
                         ForEach(model.projects) { item in
                             row(item.artifact.name, detail: item.detail, size: item.artifact.size, blocked: item.blockedReason, target: .project(item))

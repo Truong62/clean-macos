@@ -163,7 +163,7 @@ struct LargeFilesView: View {
             }
             PagePanel(title: "Files", detail: vm.files.isEmpty
                       ? (vm.isScanning ? "Scanning…" : vm.status)
-                      : "\(vm.visible.count) files. Duplicate results compare file contents and never choose which copy to remove.", fills: !vm.files.isEmpty) {
+                      : "\(vm.visible.count == 1 ? "1 file" : "\(vm.visible.count) files"). Duplicate results compare file contents and never choose which copy to remove.", fills: !vm.files.isEmpty) {
                 if !vm.files.isEmpty {
                     HStack(spacing: 10) {
                         Button("Compare duplicates") { Task { await perform { await vm.findDuplicates() } } }.disabled(busy)
