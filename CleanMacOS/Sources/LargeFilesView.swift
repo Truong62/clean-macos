@@ -139,65 +139,70 @@ struct LargeFilesView: View {
     @State private var cloudFile: LargeFile?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                SearchBox(prompt: "Folder to scan", text: $vm.root, icon: "folder")
-                Picker("Minimum", selection: $vm.minSizeMB) {
-                    Text("10 MB").tag(10)
-                    Text("50 MB").tag(50)
-                    Text("100 MB").tag(100)
-                    Text("500 MB").tag(500)
-                }.frame(maxWidth: 150)
-                Button("Scan") { Task { await app.withFullDiskAccess { await perform { await vm.scan() } } } }
-                    .disabled(busy)
+        VStack(alignment: .leading, spacing: 16) {
+            PagePanel(title: "Large files", detail: CleanSection.files.explanation, fills: false) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 10) {
+                        SearchBox(prompt: "Folder to scan", text: $vm.root, icon: "folder")
+                        Picker("Minimum", selection: $vm.minSizeMB) {
+                            Text("10 MB").tag(10)
+                            Text("50 MB").tag(50)
+                            Text("100 MB").tag(100)
+                            Text("500 MB").tag(500)
+                        }
+                        .fixedSize()
+                        Picker("Age", selection: $vm.ageFilter) { ForEach(AgeFilter.allCases) { Text($0.label).tag($0) } }
+                            .fixedSize()
+                        Button("Scan") { Task { await app.withFullDiskAccess { await perform { await vm.scan() } } } }
+                            .buttonStyle(.borderedProminent).disabled(busy)
+                    }
+                    Toggle("Include Library", isOn: $vm.includeLibrary).toggleStyle(.checkbox)
+                    Text("Only the chosen folder is scanned. Use your iCloud Drive folder to review local downloads.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
             }
-            Text("Only the chosen folder is scanned. Use your iCloud Drive folder to review local downloads.")
-                .font(.system(size: 12)).foregroundStyle(.secondary)
-            HStack {
-                Picker("Age", selection: $vm.ageFilter) { ForEach(AgeFilter.allCases) { Text($0.label).tag($0) } }
-                    .frame(maxWidth: 230)
-                Toggle("Include Library", isOn: $vm.includeLibrary).toggleStyle(.checkbox)
-                Spacer()
-                Button("Compare duplicates") { Task { await perform { await vm.findDuplicates() } } }.disabled(busy || vm.files.isEmpty)
-                Toggle("Duplicates only", isOn: $vm.duplicatesOnly).toggleStyle(.checkbox).disabled(vm.duplicatePaths.isEmpty)
-            }
-            Text("Duplicate results compare file contents. They never choose which copy to remove.")
-                .font(.system(size: 12)).foregroundStyle(.secondary)
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 18) {
-                    ForEach(vm.visible) { file in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack {
-                                Toggle(file.name, isOn: Binding(get: { vm.selected.contains(file.id) }, set: { _ in vm.toggle(file) }))
-                                    .toggleStyle(.checkbox).fontWeight(.bold).disabled(busy)
-                                Spacer()
-                                Text(file.sizeHuman)
-                                Menu("Actions") {
-                                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: file.path)]) }
-                                    Button("Move to another drive…") { chooseDestination(file) }
-                                    Button("Keep only in iCloud…") { cloudFile = file }
-                                }.disabled(busy)
+            PagePanel(title: "Files", detail: vm.files.isEmpty
+                      ? (vm.isScanning ? "Scanning…" : vm.status)
+                      : "\(vm.visible.count) files. Duplicate results compare file contents and never choose which copy to remove.", fills: !vm.files.isEmpty) {
+                if !vm.files.isEmpty {
+                    HStack(spacing: 10) {
+                        Button("Compare duplicates") { Task { await perform { await vm.findDuplicates() } } }.disabled(busy)
+                        Toggle("Duplicates only", isOn: $vm.duplicatesOnly).toggleStyle(.checkbox).disabled(vm.duplicatePaths.isEmpty)
+                    }
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 8) {
+                            ForEach(vm.visible) { file in
+                                ItemRow(title: file.name, detail: file.path,
+                                        note: vm.duplicatePaths.contains(file.path) ? "Matching content found. Keep a copy before removing another." : "Checked again before it goes to Trash.",
+                                        noteIcon: vm.duplicatePaths.contains(file.path) ? "doc.on.doc" : "checkmark.shield") {
+                                    Toggle("Select \(file.name)", isOn: Binding(get: { vm.selected.contains(file.id) }, set: { _ in vm.toggle(file) }))
+                                        .labelsHidden().toggleStyle(.checkbox).disabled(busy)
+                                } trailing: {
+                                    Text(file.sizeHuman).bold()
+                                    Menu("Actions") {
+                                        Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: file.path)]) }
+                                        Button("Move to another drive…") { chooseDestination(file) }
+                                        Button("Keep only in iCloud…") { cloudFile = file }
+                                    }
+                                    .fixedSize().disabled(busy)
+                                }
                             }
-                            Text(file.path).font(.system(size: 12)).foregroundStyle(.secondary).textSelection(.enabled)
-                            Text(vm.duplicatePaths.contains(file.path) ? "Matching content found. Keep a copy before removing another." : "Moves are verified before the original goes to Trash. iCloud removal requires a fully synced file.")
-                                .font(.system(size: 12)).foregroundStyle(.secondary)
                         }
                     }
-                    if vm.files.isEmpty {
-                        Text(vm.isScanning ? "Scanning…" : "No files listed. Choose a folder and scan.")
-                            .font(.system(size: 14)).foregroundStyle(.secondary).padding(.vertical, 28)
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack {
+                            Text("\(formatBytes(vm.selectedSize)) selected").bold()
+                            Spacer()
+                            Button("Move selected to Trash") { vm.showConfirm = true }
+                                .buttonStyle(.borderedProminent).disabled(!vm.canDelete || busy)
+                        }
+                        Text("Moves are verified before the original goes to Trash. Trash still uses space until you empty it.")
+                            .font(.subheadline).foregroundStyle(.secondary)
                     }
-                }.frame(maxWidth: .infinity, alignment: .leading)
+                    Text(vm.status).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
+                }
             }
-            HStack {
-                Text("\(formatBytes(vm.selectedSize)) selected")
-                Spacer()
-                Button("Move selected to Trash") { vm.showConfirm = true }.disabled(!vm.canDelete || busy)
-            }
-            Text(vm.status).font(.system(size: 12)).foregroundStyle(.secondary).textSelection(.enabled)
         }
-        .font(.system(size: 14))
-        .padding(8)
         .alert("Move selected files to Trash?", isPresented: $vm.showConfirm) {
             Button("Cancel", role: .cancel) { }
             Button("Move to Trash", role: .destructive) { Task { await perform { await vm.delete() } } }

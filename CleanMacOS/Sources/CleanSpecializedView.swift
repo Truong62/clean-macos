@@ -111,59 +111,32 @@ struct CleanSpecializedView: View {
     @State private var pending: CleanReviewTarget?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            Button(model.busy ? "Working…" : "Scan \(section.rawValue.lowercased())") {
-                Task {
-                    await app.withFullDiskAccess {
-                        guard !app.isCleaning, !app.isScanning else { return }
-                        app.isScanning = true
-                        defer { app.isScanning = false }
-                        await model.scan(section)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                PagePanel(title: section.rawValue, detail: section.explanation, fills: false) {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Button(model.busy ? "Checking…" : model.scanned ? "Scan again" : "Scan") {
+                            Task {
+                                await app.withFullDiskAccess {
+                                    guard !app.isCleaning, !app.isScanning else { return }
+                                    app.isScanning = true
+                                    defer { app.isScanning = false }
+                                    await model.scan(section)
+                                }
+                            }
+                        }
+                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .disabled(model.busy || app.isCleaning || app.isScanning)
+                        Text(section == .worktrees ? "Checks every Git project in your home folder and every project in ~/.claude/projects. Nothing is selected automatically." : "Scanning never removes files. Each action needs confirmation.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                    if model.scanned || model.busy {
+                        Text(model.status).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
                     }
                 }
+                if model.scanned { results }
             }
-            .disabled(model.busy || app.isCleaning || app.isScanning)
-            Text(section == .worktrees ? "Checks every Git project in your home folder and every project in ~/.claude/projects. Nothing is selected automatically." : "Scanning never removes files. Each action needs confirmation.")
-                .font(.system(size: 12)).foregroundStyle(.secondary)
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 20) {
-                    if section == .worktrees {
-                        if model.scanned {
-                            heading("Git worktrees", model.worktrees.isEmpty
-                                ? "None found. Every Git project in your home folder was checked, including worktrees made by Claude Code, Codex and Orca."
-                                : "Found in your home folder, including worktrees made by Claude Code, Codex and Orca.")
-                        }
-                        ForEach(model.worktrees) { item in
-                            row(item.name, detail: item.path, size: item.size, blocked: item.blockedReason, target: .worktree(item))
-                        }
-                        if !model.projects.isEmpty {
-                            heading("Claude Code projects", "\(model.projects.count) projects, \(formatBytes(model.projects.reduce(0) { $0 + $1.artifact.size })) of chat history. A removed project can no longer be resumed in Claude Code. Projects used in the last day are kept.")
-                                .padding(.top, 8)
-                        }
-                        ForEach(model.projects) { item in
-                            row(item.artifact.name, detail: item.detail, size: item.artifact.size, blocked: item.blockedReason, target: .project(item))
-                        }
-                    } else if section == .models {
-                        ForEach(model.models) { item in
-                            row(item.name, detail: item.path, size: item.size, blocked: item.blockedReason, target: .model(item))
-                        }
-                    } else {
-                        ForEach(model.systemItems) { item in
-                            row(item.name, detail: item.detail, size: nil, blocked: nil, target: .system(item))
-                        }
-                    }
-                    if model.scanned && isEmpty {
-                        Text("No eligible items found.").font(.system(size: 14, weight: .bold))
-                        Text("Protected or unsupported storage is kept.")
-                            .font(.system(size: 12)).foregroundStyle(.secondary)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.vertical, 8)
-            }
-            Text(model.status).font(.system(size: 12)).foregroundStyle(.secondary).textSelection(.enabled)
         }
-        .font(.system(size: 14))
         .alert("Review removal", isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }), presenting: pending) { target in
             Button("Cancel", role: .cancel) { pending = nil }
             Button("Remove", role: .destructive) {
@@ -178,33 +151,61 @@ struct CleanSpecializedView: View {
         } message: { target in Text(target.message) }
     }
 
-    private var isEmpty: Bool {
+    @ViewBuilder private var results: some View {
         switch section {
-        case .worktrees: false
-        case .models: model.models.isEmpty
-        default: model.systemItems.isEmpty
+        case .worktrees:
+            PagePanel(title: "Git worktrees", detail: model.worktrees.isEmpty
+                ? "None found. Every Git project in your home folder was checked, including worktrees made by Claude Code, Codex and Orca."
+                : "\(model.worktrees.count) found in your home folder, including worktrees made by Claude Code, Codex and Orca.", fills: false) {
+                rows {
+                    ForEach(model.worktrees) { item in
+                        row(item.name, detail: item.path, size: item.size, blocked: item.blockedReason, target: .worktree(item))
+                    }
+                }
+            }
+            if !model.projects.isEmpty {
+                PagePanel(title: "Claude Code projects", detail: "\(model.projects.count) projects, \(formatBytes(model.projects.reduce(0) { $0 + $1.artifact.size })) of chat history. A removed project can no longer be resumed in Claude Code. Projects used in the last day are kept.", fills: false) {
+                    rows {
+                        ForEach(model.projects) { item in
+                            row(item.artifact.name, detail: item.detail, size: item.artifact.size, blocked: item.blockedReason, target: .project(item))
+                        }
+                    }
+                }
+            }
+        case .models:
+            PagePanel(title: "Downloaded models", detail: model.models.isEmpty ? "None found. Protected or unsupported storage is kept." : "Shared files are checked again before removal.", fills: false) {
+                rows {
+                    ForEach(model.models) { item in
+                        row(item.name, detail: item.path, size: item.size, blocked: item.blockedReason, target: .model(item))
+                    }
+                }
+            }
+        default:
+            PagePanel(title: "System-managed storage", detail: model.systemItems.isEmpty ? "Nothing found. Protected or unsupported storage is kept." : "Removal is permanent and checked against fresh system state.", fills: false) {
+                rows {
+                    ForEach(model.systemItems) { item in
+                        row(item.name, detail: item.detail, size: nil, blocked: nil, target: .system(item))
+                    }
+                }
+            }
         }
     }
 
-    private func heading(_ title: String, _ detail: String) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.system(size: 18, weight: .bold))
-            Text(detail).font(.system(size: 12)).foregroundStyle(.secondary)
-        }
+    private func rows<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
+        LazyVStack(alignment: .leading, spacing: 8) { content() }
     }
 
     private func row(_ name: String, detail: String, size: Int64?, blocked: String?, target: CleanReviewTarget) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(name).fontWeight(.bold)
-                Spacer()
-                if let size { Text(formatBytes(size)) }
+        ItemRow(title: name, detail: detail,
+                note: blocked ?? (section == .system ? "Permanent removal. The system is checked again first." : "Moves to Trash after a fresh safety check."),
+                noteIcon: blocked == nil ? "trash" : "lock.fill") {
+            EmptyView()
+        } trailing: {
+            if let size { Text(formatBytes(size)).bold() }
+            if blocked == nil {
                 Button("Review removal") { pending = target }
-                    .disabled(blocked != nil || model.busy || app.isCleaning || app.isScanning)
+                    .disabled(model.busy || app.isCleaning || app.isScanning)
             }
-            Text(detail).font(.system(size: 12)).foregroundStyle(.secondary).textSelection(.enabled)
-            Text(blocked ?? (section == .system ? "Permanent removal. The system is checked again before continuing." : "Moves to Trash after a fresh safety check. Space remains used until Trash is emptied."))
-                .font(.system(size: 12)).foregroundStyle(.secondary)
         }
     }
 }

@@ -30,21 +30,12 @@ struct ArtifactTableView: View {
             .width(min: 220, ideal: 260)
 
             TableColumn("Category", value: \.category.displayName) { artifact in
-                Text(artifact.category.displayName)
-                    .font(.caption.weight(.medium))
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 3)
-                    .background(artifact.category.color.opacity(0.12))
-                    .foregroundStyle(artifact.category.color)
-                    .clipShape(Capsule())
+                Text(artifact.category.displayName).foregroundStyle(.secondary)
             }
             .width(min: 90, ideal: 110, max: 140)
 
             TableColumn("Size", value: \.size) { artifact in
-                Text(artifact.sizeHuman)
-                    .font(.callout.weight(.semibold))
-                    .fontDesign(.rounded)
-                    .foregroundStyle(sizeColor(artifact.size))
+                Text(artifact.sizeHuman).bold()
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
             .width(min: 70, ideal: 90, max: 120)
@@ -78,31 +69,31 @@ struct ArtifactTableView: View {
     private func nameCell(_ artifact: Artifact) -> some View {
         HStack(spacing: 10) {
             Image(systemName: artifact.category.icon)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 26, height: 26)
-                .background(artifact.category.color.gradient, in: RoundedRectangle(cornerRadius: 7))
+                .foregroundStyle(artifact.category.color)
+                .frame(width: 28, height: 28)
+                .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 8))
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 5) {
-                    Text(artifact.name).fontWeight(.medium).lineLimit(1)
-                    if artifact.needsSudo { tag("ADMIN", .red, help: "macOS asks for your administrator password to remove this") }
-                    if artifact.isPersonalData { tag("PERSONAL", .pink, help: "Your own data — never selected automatically") }
+                    Text(artifact.name).bold().lineLimit(1)
+                    if artifact.needsSudo { tag("Admin", "lock.fill", help: "macOS asks for your administrator password to remove this") }
+                    if artifact.isPersonalData { tag("Personal", "person.fill", help: "Your own data, never selected automatically") }
                     if artifact.reclaim.isCommand {
                         Image(systemName: "terminal")
-                            .font(.system(size: 9))
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .help("Reclaimed with \(artifact.reclaim.commandString ?? "a command")")
                     }
                     if let warning = artifact.warning {
                         Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 9))
+                            .font(.subheadline)
                             .foregroundStyle(.orange)
                             .help(warning)
                     }
                 }
                 Text(artifact.isGroup ? artifact.description : (artifact.path as NSString).abbreviatingWithTildeInPath)
-                    .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -111,21 +102,11 @@ struct ArtifactTableView: View {
         .help(artifact.isGroup ? artifact.description : "\(artifact.description)\n\(artifact.path)")
     }
 
-    private func tag(_ text: String, _ color: Color, help: String) -> some View {
-        Text(text)
-            .font(.system(size: 8, weight: .bold, design: .rounded))
-            .padding(.horizontal, 5)
-            .padding(.vertical, 1)
-            .background(color.opacity(0.15))
-            .foregroundStyle(color)
-            .clipShape(RoundedRectangle(cornerRadius: 4))
+    private func tag(_ text: String, _ icon: String, help: String) -> some View {
+        Label(text, systemImage: icon)
+            .font(.subheadline.bold())
+            .foregroundStyle(.secondary)
             .fixedSize()
             .help(help)
-    }
-
-    private func sizeColor(_ size: Int64) -> Color {
-        if size > 1_073_741_824 { return .red }
-        if size > 104_857_600 { return .orange }
-        return .primary
     }
 }

@@ -22,9 +22,10 @@ private struct AssistantAction: View {
     }
 }
 
-private struct AssistantPanel<Content: View>: View {
+struct PagePanel<Content: View>: View {
     var title = ""
     var detail = ""
+    var fills = true
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -38,7 +39,7 @@ private struct AssistantPanel<Content: View>: View {
             content
         }
         .padding(20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .frame(maxWidth: .infinity, maxHeight: fills ? .infinity : nil, alignment: .topLeading)
         .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 20))
     }
 }
@@ -140,13 +141,13 @@ struct AIAssistantView: View {
                 if enabled && !problem.isEmpty { warning(problem) }
                 if finished && !commandProblem.isEmpty { warning(commandProblem) }
                 if showSteps != nil, let current {
-                    AssistantPanel(title: "Step \(current.rawValue) of 3", detail: "The page moves on by itself.") {
+                    PagePanel(title: "Step \(current.rawValue) of 3", detail: "The page moves on by itself.") {
                         VStack(spacing: 8) {
                             ForEach(AIAssistantSetup.Step.allCases, id: \.self) { row($0) }
                         }
                     }
                 } else if showSteps == true {
-                    AssistantPanel {
+                    PagePanel {
                         AssistantFact(icon: "checkmark.circle.fill", title: "All set", detail: "It works. MacKit got its first request.")
                     }
                 }
@@ -170,7 +171,7 @@ struct AIAssistantView: View {
     }
 
     private var header: some View {
-        AssistantPanel {
+        PagePanel {
             HStack(spacing: 14) {
                 Image(systemName: "bubble.left.fill").font(.title3).foregroundStyle(.white)
                     .frame(width: 46, height: 46).background(Color.accentColor, in: Circle())
@@ -198,7 +199,7 @@ struct AIAssistantView: View {
     }
 
     private var prompts: some View {
-        AssistantPanel(title: "What you can ask", detail: "Click one to copy it, then paste it in a new chat. Your own words work too.") {
+        PagePanel(title: "What you can ask", detail: "Click one to copy it, then paste it in a new chat. Your own words work too.") {
             HStack(alignment: .top, spacing: 12) {
                 ForEach(examples, id: \.1) { icon, prompt, detail in
                     AssistantPrompt(icon: icon, title: prompt, detail: detail, isCopied: copied == prompt) { copy(prompt) }
@@ -209,7 +210,7 @@ struct AIAssistantView: View {
     }
 
     private var safety: some View {
-        AssistantPanel(title: "What stays safe") {
+        PagePanel(title: "What stays safe") {
             AssistantFact(icon: "lock.fill", title: "Your things stay", detail: "Sign-ins, personal files and code saved in git are never removed.")
             AssistantFact(icon: "trash.fill", title: "You decide when it’s unclear", detail: "Those items move to the Trash, and only after you pick them.")
             AssistantFact(icon: "gearshape.fill", title: "macOS keeps running", detail: "MacKit never stops macOS or other people’s processes.")
@@ -217,7 +218,7 @@ struct AIAssistantView: View {
     }
 
     private var activity: some View {
-        AssistantPanel(title: "Recent activity") {
+        PagePanel(title: "Recent activity") {
             if recent.isEmpty {
                 Text("Nothing yet. Everything your AI cleans or stops appears here.").font(.subheadline).foregroundStyle(.secondary)
             }
@@ -229,7 +230,7 @@ struct AIAssistantView: View {
     }
 
     private var more: some View {
-        AssistantPanel(title: "More ways to use it") {
+        PagePanel(title: "More ways to use it") {
             HStack(alignment: .top, spacing: 32) {
                 AssistantAction(title: "Save a Copy", detail: "For AI apps that MacKit doesn’t find by itself.") {
                     Task {
@@ -268,7 +269,7 @@ struct AIAssistantView: View {
     }
 
     private func warning(_ text: String) -> some View {
-        AssistantPanel {
+        PagePanel {
             Label(text, systemImage: "exclamationmark.triangle.fill").bold().textSelection(.enabled)
         }
     }

@@ -53,7 +53,7 @@ final class UninstallViewModel: ObservableObject {
         leftovers = found
         selectedLeftovers = Set(found.filter { $0.path == app.path }.map(\.id))
         isScanning = false
-        statusMessage = "\(found.count) items — \(formatBytes(totalSize))"
+        statusMessage = "\(found.count == 1 ? "1 item" : "\(found.count) items"), \(formatBytes(totalSize)) in all"
     }
 
     func uninstall() async {
@@ -92,20 +92,25 @@ struct UninstallView: View {
     @EnvironmentObject private var appState: AppViewModel
 
     var body: some View {
-        HStack(alignment: .top, spacing: 24) {
-            VStack(alignment: .leading, spacing: 12) {
+        HStack(alignment: .top, spacing: 16) {
+            PagePanel(title: "Applications", detail: "Choose an app to inspect its files.") {
                 SearchBox(prompt: "Search applications", text: $vm.searchText)
-                Text("Choose an app to inspect its files.").font(.system(size: 12)).foregroundStyle(.secondary)
                 ScrollView {
-                    LazyVStack(alignment: .leading, spacing: 12) {
+                    LazyVStack(alignment: .leading, spacing: 2) {
                         ForEach(vm.filteredApps) { app in
+                            let isSelected = vm.selectedApp?.id == app.id
                             Button {
                                 Task { await vm.select(app) }
                             } label: {
-                                HStack(spacing: 8) {
+                                HStack(spacing: 10) {
                                     Image(nsImage: NSWorkspace.shared.icon(forFile: app.path)).resizable().frame(width: 24, height: 24)
-                                    Text(app.name).fontWeight(vm.selectedApp?.id == app.id ? .bold : .regular)
+                                    Text(app.name).fontWeight(isSelected ? .bold : .regular).lineLimit(1)
+                                    Spacer(minLength: 0)
                                 }
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 6)
+                                .background(isSelected ? Color.accentColor.opacity(0.14) : .clear, in: RoundedRectangle(cornerRadius: 8))
+                                .contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
                             .disabled(vm.isUninstalling || appState.isCleaning)
@@ -114,43 +119,32 @@ struct UninstallView: View {
                 }
                 Button("Refresh applications") { Task { await vm.loadApps() } }
                     .disabled(vm.isUninstalling || vm.isLoadingApps)
-            }.frame(minWidth: 180, idealWidth: 220, maxWidth: 260)
-            VStack(alignment: .leading, spacing: 12) {
-                if let app = vm.selectedApp {
-                    Text(app.name).font(.system(size: 18, weight: .bold))
-                    Text(app.bundleID).font(.system(size: 12)).foregroundStyle(.secondary)
-                    Text("Only the app bundle is selected initially. Choose support files individually; shared or running data is kept.")
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+            .frame(minWidth: 200, idealWidth: 240, maxWidth: 280)
+            PagePanel(title: vm.selectedApp?.name ?? "Choose an application",
+                      detail: vm.selectedApp.map { "\($0.bundleID). Only the app is selected at first. Pick support files one by one; shared or running data is kept." }
+                        ?? "MacKit checks known application files. It does not remove shared containers or unknown support data.") {
+                if vm.selectedApp != nil {
                     ScrollView {
-                        LazyVStack(alignment: .leading, spacing: 18) {
+                        LazyVStack(alignment: .leading, spacing: 8) {
                             ForEach(vm.leftovers) { item in
-                                VStack(alignment: .leading, spacing: 4) {
-                                    HStack {
-                                        Toggle(item.description, isOn: Binding(get: { vm.selectedLeftovers.contains(item.id) }, set: { _ in vm.toggle(item) }))
-                                            .toggleStyle(.checkbox).fontWeight(.bold).disabled(vm.isUninstalling || vm.isScanning)
-                                        Spacer()
-                                        Text(item.sizeHuman)
-                                    }
-                                    Text(item.path).font(.system(size: 12)).foregroundStyle(.secondary).textSelection(.enabled)
-                                    Text("Moves to Trash only if ownership and current activity can be verified.")
-                                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                                ItemRow(title: item.description, detail: item.path,
+                                        note: "Moves to Trash only if ownership and current activity can be verified.", noteIcon: "checkmark.shield") {
+                                    Toggle("Select \(item.description)", isOn: Binding(get: { vm.selectedLeftovers.contains(item.id) }, set: { _ in vm.toggle(item) }))
+                                        .labelsHidden().toggleStyle(.checkbox).disabled(vm.isUninstalling || vm.isScanning)
+                                } trailing: {
+                                    Text(item.sizeHuman).bold()
                                 }
                             }
                         }
                     }
                     Button("Review uninstall") { vm.showConfirmation = true }
+                        .buttonStyle(.borderedProminent)
                         .disabled(!vm.canUninstall || appState.isCleaning || appState.isScanning)
-                } else {
-                    Text("Choose an application").font(.system(size: 18, weight: .bold))
-                    Text("MacKit checks known application files. It does not remove shared containers or unknown support data.")
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
-                    Spacer()
                 }
-                Text(vm.statusMessage).font(.system(size: 12)).foregroundStyle(.secondary).textSelection(.enabled)
-            }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                Text(vm.statusMessage).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
+            }
         }
-        .font(.system(size: 14))
-        .padding(12)
         .task { if vm.apps.isEmpty { await vm.loadApps() } }
         .alert("Uninstall \(vm.selectedApp?.name ?? "app")?", isPresented: $vm.showConfirmation) {
             Button("Cancel", role: .cancel) { }

@@ -7,28 +7,22 @@ struct CleanDiskView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("Clean").font(.system(size: 24, weight: .bold))
-                Spacer()
-                if let info = vm.diskInfo {
-                    Text("\(info.freeStr) available").font(.system(size: 14, weight: .bold))
-                }
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Clean").font(.title2.bold())
+                Text(vm.diskInfo.map { "\($0.freeStr) available on this Mac" } ?? "Free up space on this Mac")
+                    .font(.subheadline).foregroundStyle(.secondary)
             }
             ViewThatFits(in: .horizontal) {
-                HStack(spacing: 20) {
-                    ForEach(CleanSection.allCases) { item in
-                        Button(item.rawValue) { section = item }
-                            .buttonStyle(.plain)
-                            .font(.system(size: 14, weight: section == item ? .bold : .regular))
-                            .foregroundStyle(section == item ? Color.accentColor : Color.primary)
-                    }
-                }
-                Picker("Storage", selection: $section) {
+                Picker("Section", selection: $section) {
                     ForEach(CleanSection.allCases) { Text($0.rawValue).tag($0) }
                 }
+                .pickerStyle(.segmented).labelsHidden().fixedSize()
+                Picker("Section", selection: $section) {
+                    ForEach(CleanSection.allCases) { Text($0.rawValue).tag($0) }
+                }
+                .labelsHidden().fixedSize()
             }
             .disabled(vm.isCleaning || vm.isScanning)
-            Text(section.explanation).font(.system(size: 12)).foregroundStyle(.secondary)
             switch section {
             case .caches: caches
             case .files: LargeFilesView()
@@ -38,7 +32,6 @@ struct CleanDiskView: View {
             }
         }
         .padding(20)
-        .font(.system(size: 14))
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(Color(nsColor: .windowBackgroundColor))
         .sheet(isPresented: $vm.showResults) {
@@ -47,40 +40,41 @@ struct CleanDiskView: View {
     }
 
     private var caches: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Button(vm.isScanning ? "Scanning…" : "Scan") { Task { await vm.scan() } }
-                .disabled(vm.isScanning || vm.isCleaning)
-            Text("Checks your home folder, including rebuildable project folders, and system caches.")
-                .font(.system(size: 12)).foregroundStyle(.secondary)
+        PagePanel(title: "Caches and project files", detail: CleanSection.caches.explanation, fills: !vm.artifacts.isEmpty) {
             if vm.artifacts.isEmpty {
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(vm.isScanning ? "Checking your files…" : "Review storage before cleaning")
-                        .font(.system(size: 18, weight: .bold))
-                    Text("Scan results explain what can be rebuilt and what needs your review. Nothing is removed during a scan.")
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: 6) {
+                    Button(vm.isScanning ? "Scanning…" : "Scan") { Task { await vm.scan() } }
+                        .buttonStyle(.borderedProminent).controlSize(.large)
+                        .disabled(vm.isScanning || vm.isCleaning)
+                    Text("Checks your home folder, including rebuildable project folders, and system caches. Nothing is removed during a scan.")
+                        .font(.subheadline).foregroundStyle(.secondary)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             } else {
-                HStack {
+                HStack(spacing: 10) {
                     SearchBox(prompt: "Search results", text: $vm.searchText)
                     Picker("Category", selection: $vm.selectedCategory) {
                         Text("All categories").tag(Optional<ArtifactCategory>.none)
                         ForEach(ArtifactCategory.allCases) { Text($0.displayName).tag(Optional($0)) }
                     }
-                    .frame(maxWidth: 220)
+                    .labelsHidden().fixedSize()
+                    Button(vm.isScanning ? "Scanning…" : "Scan again") { Task { await vm.scan() } }
+                        .disabled(vm.isScanning || vm.isCleaning)
                 }
-                Text("Select safe picks excludes unknown, system and review items.")
-                    .font(.system(size: 12)).foregroundStyle(.secondary)
                 ArtifactTableView()
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack(spacing: 10) {
+                        Button("Select safe picks") { vm.selectAll() }.disabled(vm.isCleaning || vm.isScanning)
+                        Button("Clear selection") { vm.deselectAll() }.disabled(vm.isCleaning)
+                        Spacer()
+                        Text("\(formatBytes(vm.selectedSize)) selected").bold()
+                        Button("Review cleanup") { vm.requestClean() }
+                            .buttonStyle(.borderedProminent).disabled(!vm.canClean)
+                    }
+                    Text("Safe picks leave out unknown, system and review items.")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
             }
-            HStack {
-                Button("Select safe picks") { vm.selectAll() }.disabled(vm.isCleaning || vm.isScanning)
-                Button("Clear selection") { vm.deselectAll() }.disabled(vm.isCleaning)
-                Spacer()
-                Text("\(formatBytes(vm.selectedSize)) selected")
-                Button("Review cleanup") { vm.requestClean() }.disabled(!vm.canClean)
-            }
-            Text(vm.statusMessage).font(.system(size: 12)).foregroundStyle(.secondary).textSelection(.enabled)
+            Text(vm.statusMessage).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
         }
     }
 }
@@ -98,5 +92,30 @@ struct SearchBox: View {
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
+    }
+}
+
+struct ItemRow<Leading: View, Trailing: View>: View {
+    let title: String
+    let detail: String
+    let note: String
+    let noteIcon: String
+    @ViewBuilder var leading: Leading
+    @ViewBuilder var trailing: Trailing
+
+    var body: some View {
+        HStack(spacing: 12) {
+            leading
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title).bold().lineLimit(1)
+                Text(detail).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    .textSelection(.enabled).help(detail)
+                Label(note, systemImage: noteIcon).font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 12)
+            trailing
+        }
+        .padding(12)
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12))
     }
 }
