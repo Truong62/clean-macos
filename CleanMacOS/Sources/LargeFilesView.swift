@@ -141,7 +141,7 @@ struct LargeFilesView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                TextField("Folder to scan", text: $vm.root).textFieldStyle(.roundedBorder)
+                SearchBox(prompt: "Folder to scan", text: $vm.root, icon: "folder")
                 Picker("Minimum", selection: $vm.minSizeMB) {
                     Text("10 MB").tag(10)
                     Text("50 MB").tag(50)

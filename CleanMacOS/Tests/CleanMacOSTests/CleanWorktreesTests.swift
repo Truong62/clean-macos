@@ -3,9 +3,9 @@ import Testing
 @testable import CleanMacOS
 
 struct CleanWorktreesTests {
-    private func fixture() throws -> (URL, URL, URL) {
+    private func fixture(in folder: String = "main") throws -> (URL, URL, URL) {
         let root = URL(fileURLWithPath: CleanerService.canonicalSystemPath(FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).path))
-        let main = root.appendingPathComponent("main")
+        let main = root.appendingPathComponent(folder)
         let tree = root.appendingPathComponent("feature")
         try FileManager.default.createDirectory(at: main, withIntermediateDirectories: true)
         func git(_ arguments: [String]) throws {
@@ -20,6 +20,36 @@ struct CleanWorktreesTests {
         try git(["config", "branch.feature.remote", "."])
         try git(["config", "branch.feature.merge", "refs/heads/main"])
         return (root, main, tree)
+    }
+
+    @Test func findsProjectsDeepInTheFolderAndSkipsLibrary() throws {
+        let (root, _, tree) = try fixture(in: "one/two/three/four/main")
+        defer { try? FileManager.default.removeItem(at: root) }
+        for index in 0..<4_000 {
+            try FileManager.default.createDirectory(at: root.appendingPathComponent("Library/\(index)"), withIntermediateDirectories: true)
+        }
+        #expect(CleanWorktrees.scan(roots: [root.path], openPaths: []).contains { $0.path == tree.path })
+    }
+
+    @Test func listsClaudeProjectsAndKeepsRecentOrBusyOnes() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        for (name, age) in [("old", 3.0 * 86_400), ("recent", 60.0)] {
+            let folder = root.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let session = folder.appendingPathComponent("a.jsonl")
+            try Data("{\"type\":\"summary\"}\n{\"cwd\":\"/nowhere/\(name)-app\",\"type\":\"user\"}\n".utf8).write(to: session)
+            for path in [session.path, folder.path] {
+                try FileManager.default.setAttributes([.modificationDate: Date().addingTimeInterval(-age)], ofItemAtPath: path)
+            }
+        }
+        let projects = ClaudeProjects.scan(root: CleanerService.canonicalSystemPath(root.path), openPaths: [])
+        let old = try #require(projects.first { $0.folder == "/nowhere/old-app" })
+        #expect(old.artifact.name == "old-app" && old.blockedReason == nil && old.detail.contains("no longer exists"))
+        #expect(projects.first { $0.folder == "/nowhere/recent-app" }?.blockedReason != nil)
+        #expect(ClaudeProjects.scan(root: CleanerService.canonicalSystemPath(root.path), openPaths: [old.artifact.path])
+            .first { $0.id == old.id }?.blockedReason != nil)
+        #expect(ClaudeProjects.scan(root: CleanerService.canonicalSystemPath(root.path), openPaths: nil).allSatisfy { $0.blockedReason != nil })
     }
 
     @Test func registeredCleanUpstreamWorktreeRequiresSelection() throws {

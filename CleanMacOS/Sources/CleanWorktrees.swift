@@ -74,8 +74,7 @@ enum CleanManagedPaths {
 
 enum CleanWorktrees {
     static var defaultRoots: [String] {
-        let home = FileManager.default.homeDirectoryForCurrentUser.path
-        return ["Avada", "Projects", "Developer", "Code", "Desktop"].map { home + "/" + $0 }
+        [FileManager.default.homeDirectoryForCurrentUser.path]
     }
 
     static func isSessionManaged(_ path: String) -> Bool {
@@ -88,17 +87,17 @@ enum CleanWorktrees {
         var repositories = Set<String>()
         var visited = 0
         func discover(_ path: String, depth: Int) {
-            guard !Task.isCancelled, depth <= 3, visited < 3_000, CleanManagedPaths.isPlain(path) else { return }
+            guard !Task.isCancelled, depth <= 6, visited < 20_000, CleanManagedPaths.isPlain(path) else { return }
             visited += 1
             if FileManager.default.fileExists(atPath: path + "/.git") {
                 repositories.insert(path)
                 return
             }
             let names = (try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []
-            for name in names where !name.hasPrefix(".") && !["node_modules", "vendor", "target", "build", "dist"].contains(name) {
-                var directory: ObjCBool = false
+            for name in names where !name.hasPrefix(".") && !["node_modules", "vendor", "target", "build", "dist", "Library", "Applications"].contains(name) {
                 let child = path + "/" + name
-                if FileManager.default.fileExists(atPath: child, isDirectory: &directory), directory.boolValue {
+                let values = try? URL(fileURLWithPath: child).resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+                if values?.isDirectory == true, values?.isPackage != true {
                     discover(child, depth: depth + 1)
                 }
             }
@@ -186,7 +185,7 @@ enum CleanWorktrees {
 
     private static func blockedReason(path: String, metadata: String, openPaths: Set<String>?) -> String? {
         guard CleanManagedPaths.isPlain(path), CleanManagedPaths.isPlain(metadata) else { return "Path ownership or symbolic links changed" }
-        if isSessionManaged(path) { return "Agent-managed worktree: remove it through its session manager" }
+        if isSessionManaged(path) { return "Made by Orca or an AI tool. Remove it there so its session closes too" }
         guard let openPaths else { return "Running process activity could not be verified" }
         if CleanManagedPaths.busy(path, paths: openPaths) || CleanManagedPaths.busy(metadata, paths: openPaths) {
             return "A process or terminal is using this worktree"
@@ -283,5 +282,75 @@ enum CleanWorktrees {
         } catch {
             return CommandResult(status: -1, output: "", error: "Git inspection could not be completed")
         }
+    }
+}
+
+struct ClaudeProject: Identifiable, Sendable {
+    let artifact: Artifact
+    let folder: String?
+    let lastUsed: Date
+    let blockedReason: String?
+    var id: String { artifact.path }
+    var detail: String {
+        let place = folder.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "Unknown folder"
+        let gone = folder.map { FileManager.default.fileExists(atPath: $0) } == true ? "" : ", folder no longer exists"
+        return "\(place)\(gone), last used \(lastUsed.formatted(.relative(presentation: .named)))"
+    }
+}
+
+enum ClaudeProjects {
+    static var defaultRoot: String { FileManager.default.homeDirectoryForCurrentUser.path + "/.claude/projects" }
+
+    static func scan(root: String = defaultRoot, openPaths: Set<String>? = OpenFiles.paths(), now: Date = .now) -> [ClaudeProject] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: root)) ?? []
+        return names.compactMap { name -> ClaudeProject? in
+            let path = root + "/" + name
+            var directory: ObjCBool = false
+            guard !Task.isCancelled, FileManager.default.fileExists(atPath: path, isDirectory: &directory), directory.boolValue else { return nil }
+            let sessions = ((try? FileManager.default.contentsOfDirectory(atPath: path)) ?? []).filter { $0.hasSuffix(".jsonl") }.map { path + "/" + $0 }
+            let used = lastUsed(path, sessions: sessions)
+            let folder = sessions.sorted { modified($0) > modified($1) }.lazy.compactMap(workingFolder).first
+            let label = folder.map { $0 == FileManager.default.homeDirectoryForCurrentUser.path ? "Home folder" : URL(fileURLWithPath: $0).lastPathComponent } ?? name
+            let artifact = CleanManagedPaths.artifact(path, name: label, detail: "Claude Code chat history and memory")
+            return ClaudeProject(artifact: artifact, folder: folder, lastUsed: used,
+                                 blockedReason: blockedReason(path, lastUsed: used, openPaths: openPaths, now: now))
+        }
+        .sorted { $0.artifact.size > $1.artifact.size }
+    }
+
+    static func remove(_ project: ClaudeProject, openPaths: () -> Set<String>? = OpenFiles.paths,
+                       trash: (Artifact) -> CleanResult = CleanManagedPaths.trash) -> CleanManagedRemovalResult {
+        var outcome = CleanManagedRemovalResult()
+        let sessions = ((try? FileManager.default.contentsOfDirectory(atPath: project.artifact.path)) ?? []).map { project.artifact.path + "/" + $0 }
+        if let reason = blockedReason(project.artifact.path, lastUsed: lastUsed(project.artifact.path, sessions: sessions), openPaths: openPaths(), now: .now) {
+            outcome.errors.append(reason)
+            return outcome
+        }
+        _ = CleanManagedPaths.record(project.artifact, result: trash(project.artifact), into: &outcome)
+        return outcome
+    }
+
+    private static func blockedReason(_ path: String, lastUsed: Date, openPaths: Set<String>?, now: Date) -> String? {
+        guard CleanManagedPaths.isPlain(path) else { return "Path ownership or symbolic links changed" }
+        guard let openPaths else { return "Running process activity could not be verified" }
+        if CleanManagedPaths.busy(path, paths: openPaths) { return "Claude Code is using this project" }
+        if now.timeIntervalSince(lastUsed) < 86_400 { return "Used in the last day, so it is kept" }
+        return nil
+    }
+
+    private static func lastUsed(_ path: String, sessions: [String]) -> Date {
+        ([path] + sessions).map(modified).max() ?? .distantPast
+    }
+
+    private static func modified(_ path: String) -> Date {
+        ((try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date) ?? .distantPast
+    }
+
+    private static func workingFolder(_ session: String) -> String? {
+        guard let handle = FileHandle(forReadingAtPath: session) else { return nil }
+        defer { try? handle.close() }
+        let text = String(decoding: (try? handle.read(upToCount: 65_536)) ?? Data(), as: UTF8.self)
+        guard let range = text.range(of: #""cwd":"([^"]*)""#, options: .regularExpression) else { return nil }
+        return String(text[range].dropFirst(7).dropLast())
     }
 }

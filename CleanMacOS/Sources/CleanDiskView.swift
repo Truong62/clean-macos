@@ -48,13 +48,9 @@ struct CleanDiskView: View {
 
     private var caches: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                TextField("Project folder", text: $vm.scanPath).textFieldStyle(.roundedBorder)
-                Button("Choose folder") { chooseFolder() }
-                Button(vm.isScanning ? "Scanning…" : "Scan") { Task { await vm.scan() } }
-                    .disabled(vm.isScanning || vm.isCleaning)
-            }
-            Text("Include your project folder to find rebuildable dependencies and build output.")
+            Button(vm.isScanning ? "Scanning…" : "Scan") { Task { await vm.scan() } }
+                .disabled(vm.isScanning || vm.isCleaning)
+            Text("Checks your home folder, including rebuildable project folders, and system caches.")
                 .font(.system(size: 12)).foregroundStyle(.secondary)
             if vm.artifacts.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
@@ -66,7 +62,7 @@ struct CleanDiskView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             } else {
                 HStack {
-                    TextField("Search results", text: $vm.searchText).textFieldStyle(.roundedBorder)
+                    SearchBox(prompt: "Search results", text: $vm.searchText)
                     Picker("Category", selection: $vm.selectedCategory) {
                         Text("All categories").tag(Optional<ArtifactCategory>.none)
                         ForEach(ArtifactCategory.allCases) { Text($0.displayName).tag(Optional($0)) }
@@ -87,12 +83,20 @@ struct CleanDiskView: View {
             Text(vm.statusMessage).font(.system(size: 12)).foregroundStyle(.secondary).textSelection(.enabled)
         }
     }
+}
 
-    private func chooseFolder() {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        if panel.runModal() == .OK, let url = panel.url { vm.scanPath = url.path }
+struct SearchBox: View {
+    let prompt: String
+    @Binding var text: String
+    var icon = "magnifyingglass"
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Image(systemName: icon).foregroundStyle(.tertiary)
+            TextField(prompt, text: $text).textFieldStyle(.plain)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 10))
     }
 }
