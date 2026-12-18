@@ -27,7 +27,7 @@ struct ArtifactTableView: View {
             TableColumn("Name", value: \.name) { artifact in
                 nameCell(artifact)
             }
-            .width(min: 260, ideal: 460)
+            .width(min: 220, ideal: 260)
 
             TableColumn("Category", value: \.category.displayName) { artifact in
                 Text(artifact.category.displayName)
@@ -38,7 +38,7 @@ struct ArtifactTableView: View {
                     .foregroundStyle(artifact.category.color)
                     .clipShape(Capsule())
             }
-            .width(min: 90, ideal: 110)
+            .width(min: 90, ideal: 110, max: 140)
 
             TableColumn("Size", value: \.size) { artifact in
                 Text(artifact.sizeHuman)
@@ -47,7 +47,7 @@ struct ArtifactTableView: View {
                     .foregroundStyle(sizeColor(artifact.size))
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }
-            .width(min: 70, ideal: 90)
+            .width(min: 70, ideal: 90, max: 120)
         }
         .scrollContentBackground(.hidden)
         .contextMenu(forSelectionType: Artifact.ID.self) { ids in
@@ -107,6 +107,7 @@ struct ArtifactTableView: View {
                     .truncationMode(.middle)
             }
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .help(artifact.isGroup ? artifact.description : "\(artifact.description)\n\(artifact.path)")
     }
 
@@ -118,6 +119,7 @@ struct ArtifactTableView: View {
             .background(color.opacity(0.15))
             .foregroundStyle(color)
             .clipShape(RoundedRectangle(cornerRadius: 4))
+            .fixedSize()
             .help(help)
     }
 

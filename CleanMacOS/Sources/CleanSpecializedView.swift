@@ -105,7 +105,7 @@ struct CleanSpecializedView: View {
             HStack {
                 if section == .worktrees {
                     TextField("Project folder", text: $app.scanPath)
-                        .textFieldStyle(.plain)
+                        .textFieldStyle(.roundedBorder)
                 }
                 Spacer()
                 Button(model.busy ? "Working…" : "Scan \(section.rawValue.lowercased())") {

@@ -29,7 +29,6 @@ struct CleanDiskView: View {
             }
             .disabled(vm.isCleaning || vm.isScanning)
             Text(section.explanation).font(.system(size: 12)).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
             switch section {
             case .caches: caches
             case .files: LargeFilesView()
@@ -50,7 +49,7 @@ struct CleanDiskView: View {
     private var caches: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                TextField("Project folder", text: $vm.scanPath).textFieldStyle(.plain)
+                TextField("Project folder", text: $vm.scanPath).textFieldStyle(.roundedBorder)
                 Button("Choose folder") { chooseFolder() }
                 Button(vm.isScanning ? "Scanning…" : "Scan") { Task { await vm.scan() } }
                     .disabled(vm.isScanning || vm.isCleaning)
@@ -67,7 +66,7 @@ struct CleanDiskView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
             } else {
                 HStack {
-                    TextField("Search results", text: $vm.searchText).textFieldStyle(.plain)
+                    TextField("Search results", text: $vm.searchText).textFieldStyle(.roundedBorder)
                     Picker("Category", selection: $vm.selectedCategory) {
                         Text("All categories").tag(Optional<ArtifactCategory>.none)
                         ForEach(ArtifactCategory.allCases) { Text($0.displayName).tag(Optional($0)) }

@@ -94,7 +94,7 @@ struct UninstallView: View {
     var body: some View {
         HStack(alignment: .top, spacing: 24) {
             VStack(alignment: .leading, spacing: 12) {
-                TextField("Search applications", text: $vm.searchText).textFieldStyle(.plain)
+                TextField("Search applications", text: $vm.searchText).textFieldStyle(.roundedBorder)
                 Text("Choose an app to inspect its files.").font(.system(size: 12)).foregroundStyle(.secondary)
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 12) {

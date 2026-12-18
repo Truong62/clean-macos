@@ -24,4 +24,16 @@ struct CleanViewRenderingTests {
             window.contentView = nil
         }
     }
+
+    @Test func everyCleanSectionFitsTheSmallestWindow() {
+        _ = NSApplication.shared
+        let vm = AppViewModel(probeAccess: { true })
+        vm.artifacts = [Artifact(path: "/tmp/mackit-fit", name: "Movies", size: 1, category: .personal, description: "", needsSudo: false)]
+        let pages = [AnyView(CleanDiskView()), AnyView(LargeFilesView()), AnyView(UninstallView())]
+            + [CleanSection.worktrees, .models, .system].map { AnyView(CleanSpecializedView(section: $0)) }
+        for page in pages {
+            let smallest = NSHostingController(rootView: page.environmentObject(vm)).sizeThatFits(in: .zero)
+            #expect(smallest.height < 540 && smallest.width < 610)
+        }
+    }
 }
