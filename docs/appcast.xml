@@ -7,6 +7,19 @@
     <language>en</language>
 
     <item>
+      <title>Version 1.0.71</title>
+      <pubDate>Fri, 18 Dec 2026 09:10:33 +0700</pubDate>
+      <sparkle:version>72</sparkle:version>
+      <sparkle:shortVersionString>1.0.71</sparkle:shortVersionString>
+      <description><![CDATA[
+        <ul><li>The Clean page fits the window again: the title, tabs, Scan and Review cleanup buttons are visible on every screen size</li><li>The Size column stays visible in a small window, and long paths get more room in a wide one</li><li>Folder and search boxes look like boxes you can type in</li><li>The PERSONAL tag is no longer cut off</li></ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/Truong62/clean-macos/releases/download/v1.0.71/MacKit-1.0.71.dmg"
+        type="application/octet-stream"
+        sparkle:edSignature="UvB+aBMn2VtCNmO/DX85vdTVL1pj4NpLIVU+KNGXYhz6yfoKY0+zGqrnnOIU6F+DyaZlhw9HzEyA3WGrhfKBBg==" length="11613716" />
+    </item>
+    <item>
       <title>Version 1.0.70</title>
       <pubDate>Thu, 17 Dec 2026 19:34:45 +0700</pubDate>
       <sparkle:version>71</sparkle:version>
