@@ -40,7 +40,13 @@ struct CleanResultsView: View {
                     NSPasteboard.general.setString(report, forType: .string)
                 }
                 Spacer()
-                Button("Done") { vm.showResults = false }.keyboardShortcut(.defaultAction)
+                Button("Done") { vm.showResults = false }
+                Button("Scan again") {
+                    vm.showResults = false
+                    Task { await vm.scan() }
+                }
+                .buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+                .disabled(vm.isScanning || vm.isCleaning)
             }
             Text("Items that failed remain listed with their reason. Scan again after resolving the issue.")
                 .font(.system(size: 12)).foregroundStyle(.secondary)

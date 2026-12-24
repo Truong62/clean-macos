@@ -221,7 +221,7 @@ final class AppViewModel: ObservableObject {
 
         scanID = UUID()
         isCleaning = true
-        statusMessage = "Cleaning \(selected.count) items..."
+        statusMessage = selected.count == 1 ? "Cleaning 1 item..." : "Cleaning \(selected.count) items..."
         let freeBefore = scanner.getDiskInfo()?.free
 
         var allDeleted: [DeleteResult] = []
@@ -259,10 +259,11 @@ final class AppViewModel: ObservableObject {
         showResults = true
 
         let moved = formatBytes(result.totalMovedToTrash)
+        let items = okCount == 1 ? "1 item" : "\(okCount) items"
         if failCount > 0 {
-            statusMessage = "Moved \(okCount) items to Trash (\(moved)); \(failCount) kept or failed"
+            statusMessage = "Moved \(items) to Trash (\(moved)); \(failCount) kept or failed"
         } else {
-            statusMessage = "Moved \(okCount) items to Trash (\(moved)). Trash still uses disk space."
+            statusMessage = "Moved \(items) to Trash (\(moved)). Trash still uses disk space."
         }
 
         isCleaning = false
