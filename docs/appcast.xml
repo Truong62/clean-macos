@@ -7,6 +7,22 @@
     <language>en</language>
 
     <item>
+      <title>Version 1.0.73</title>
+      <pubDate>Thu, 24 Dec 2026 10:29:08 +0700</pubDate>
+      <sparkle:version>74</sparkle:version>
+      <sparkle:shortVersionString>1.0.73</sparkle:shortVersionString>
+      <description><![CDATA[
+        <ul>
+          <li>After a cleanup, the results now have a Scan again button that closes them and checks the Mac again right away.</li>
+          <li>Status lines say 1 item instead of 1 items.</li>
+        </ul>
+      ]]></description>
+      <enclosure
+        url="https://github.com/Truong62/clean-macos/releases/download/v1.0.73/MacKit-1.0.73.dmg"
+        type="application/octet-stream"
+        sparkle:edSignature="Q2iATKwmY1wS4aDEgnOdxmBBBJaVaJbVRjltoYV3ctEDlt+8Cnc/YZoWes7tluNy8axTDQrzHAT0eEhuTU4kAg==" length="11619804" />
+    </item>
+    <item>
       <title>Version 1.0.72</title>
       <pubDate>Fri, 18 Dec 2026 10:26:48 +0700</pubDate>
       <sparkle:version>73</sparkle:version>
